@@ -5,7 +5,12 @@ type TournamentSnapshotPayload = {
   tournament: {
     currentRound: number
     progress: string
+    swissFinalized?: boolean
+    roundCountMode?: string
+    roundCount?: number
   }
+  playoffSeeds?: Array<{ id: string; tournamentId: string; playerId: string; seed: number }>
+  playoffMatches?: Array<{ id: string; tournamentId: string; stage: number; tableNumber: number; player1Id: string; player2Id: string; winnerId: string | null }>
   enrollments: Array<{
     id: string
     playerId: string
@@ -55,6 +60,8 @@ export async function createTournamentSnapshot(
   const tournament = await tx.tournament.findUnique({
     where: { id: tournamentId },
     include: {
+      playoffSeeds: true,
+      playoffMatches: true,
       enrollments: {
         orderBy: { id: 'asc' },
       },
@@ -83,7 +90,12 @@ export async function createTournamentSnapshot(
     tournament: {
       currentRound: tournament.currentRound,
       progress: tournament.progress,
+      swissFinalized: tournament.swissFinalized,
+      roundCountMode: tournament.roundCountMode,
+      roundCount: tournament.roundCount,
     },
+    playoffSeeds: tournament.playoffSeeds,
+    playoffMatches: tournament.playoffMatches,
     enrollments: tournament.enrollments.map((enrollment) => ({
       id: enrollment.id,
       playerId: enrollment.playerId,
@@ -160,6 +172,10 @@ export async function restoreTournamentSnapshot(snapshotId: string) {
   const payload = parseSnapshotPayload(snapshot.data)
 
   await prisma.$transaction(async (tx) => {
+    await tx.playoffMatch.deleteMany({ where: { tournamentId: snapshot.tournamentId } })
+    await tx.playoffSeed.deleteMany({ where: { tournamentId: snapshot.tournamentId } })
+    if (payload.playoffSeeds?.length) await tx.playoffSeed.createMany({ data: payload.playoffSeeds })
+    if (payload.playoffMatches?.length) await tx.playoffMatch.createMany({ data: payload.playoffMatches })
     await tx.standing.deleteMany({
       where: { tournamentId: snapshot.tournamentId },
     })
@@ -177,6 +193,9 @@ export async function restoreTournamentSnapshot(snapshotId: string) {
       data: {
         currentRound: payload.tournament.currentRound,
         progress: payload.tournament.progress,
+        swissFinalized: payload.tournament.swissFinalized ?? false,
+        roundCountMode: payload.tournament.roundCountMode,
+        roundCount: payload.tournament.roundCount,
       },
     })
 

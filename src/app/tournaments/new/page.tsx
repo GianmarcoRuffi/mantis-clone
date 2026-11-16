@@ -31,6 +31,7 @@ export default function NewTournamentPage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Round Totali</label>
+            <select name="roundCountMode" className="w-full rounded border p-2"><option value="AUTO">Automatici dagli iscritti</option><option value="MANUAL">Personalizzati (numero sotto)</option></select>
             <input
               type="number"
               name="roundCount"

@@ -1,8 +1,11 @@
 import Link from 'next/link'
+import { automaticRounds } from '@/lib/tournament-rules'
+import { PlayoffPanel } from '@/components/playoff-panel'
 
 import { prisma } from '@/lib/db'
 import {
   closeTournament,
+  configureRounds,
   createAndEnrollPlayer,
   deleteTournament,
   dropPlayer,
@@ -129,6 +132,8 @@ export default async function TournamentDetailPage({
   const t = await prisma.tournament.findUnique({
     where: { id: params.id },
     include: {
+      playoffSeeds: { orderBy: { seed: 'asc' } },
+      playoffMatches: { orderBy: [{ stage: 'asc' }, { tableNumber: 'asc' }] },
       enrollments: { include: { player: true } },
       matches: {
         include: { player1: true, player2: true },
@@ -314,6 +319,7 @@ export default async function TournamentDetailPage({
           </div>
         </details>
       </header>
+      {t.type === 'SWISS' && <PlayoffPanel tournament={t} />}
       <nav aria-label="Schede torneo" className="flex gap-1 border-b">
         <Link
           aria-current={playersTab ? 'page' : undefined}
@@ -343,6 +349,14 @@ export default async function TournamentDetailPage({
           <h2 className="border-b pb-2 text-xl font-bold">
             Iscritti ({t.enrollments.length})
           </h2>
+          <p>Turni previsti: {t.currentRound === 0 && t.roundCountMode === 'AUTO' ? automaticRounds(t.enrollments.filter(e => !e.dropped).length) : t.roundCount} ({t.roundCountMode === 'AUTO' ? 'automatici' : 'personalizzati'})</p>
+          {t.type === 'SWISS' && t.currentRound === 0 && t.progress === 'ACTIVE' && <form action={configureRounds} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="tournamentId" value={t.id}/>
+            <select aria-label="Modalità turni" name="roundCountMode" defaultValue={t.roundCountMode} className="rounded border p-2"><option value="AUTO">Automatici</option><option value="MANUAL">Personalizzati</option></select>
+            <input aria-label="Numero turni personalizzato" name="roundCount" type="number" min="1" required defaultValue={t.roundCount} className="w-20 rounded border p-2"/>
+            <button className="rounded border p-2">Imposta turni</button>
+          </form>}
+
           {t.progress === TOURN_PROGRESS.ACTIVE && t.currentRound === 0 && (
             <div className="space-y-3 rounded border border-gray-200 bg-white p-4">
               <div>
@@ -493,7 +507,8 @@ export default async function TournamentDetailPage({
           standings={displayStandings}
           standingsRound={displayStandingsRound}
           editable={editable}
-          resultsEditable={t.progress === TOURN_PROGRESS.ACTIVE}
+          currentRoundFinalized={currentRoundFinalized}
+          resultsEditable={t.progress === TOURN_PROGRESS.ACTIVE && t.playoffSeeds.length === 0}
           active={t.progress === TOURN_PROGRESS.ACTIVE}
           canAdvance={canAdvance}
           baseline={manualPairingFingerprint(currentRoundMatches, {

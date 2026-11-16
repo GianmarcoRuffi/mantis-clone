@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useFormStatus } from 'react-dom'
 import {
   advanceRound,
+  finalizeSwiss,
   saveManualPairings,
   submitMatchResult,
   dropPlayer,
@@ -89,6 +90,7 @@ export function TournamentWorkspace({
   standingsRound,
   editable,
   resultsEditable,
+  currentRoundFinalized,
   active,
   canAdvance,
   baseline,
@@ -105,6 +107,7 @@ export function TournamentWorkspace({
   standings: Standing[]
   standingsRound: number
   editable: boolean
+  currentRoundFinalized: boolean
   resultsEditable: boolean
   active: boolean
   canAdvance: boolean
@@ -114,6 +117,9 @@ export function TournamentWorkspace({
   footerActions: React.ReactNode
 }) {
   const router = useRouter()
+  const [historyUnlocked, setHistoryUnlocked] = useState(false)
+  const historical = selectedRound < currentRound || currentRoundFinalized
+  const canEditResult = resultsEditable && (!historical || historyUnlocked)
   const [selectedId, setSelectedId] = useState(
     matches.find((m) => m.player2Id || m.isBye)?.id ?? '',
   )
@@ -304,13 +310,11 @@ export function TournamentWorkspace({
         </section>
         <aside className="space-y-4" aria-label="Controlli torneo">
           <div className="flex flex-wrap gap-2">
-            <form action={advanceRound.bind(null, id, currentRound)}>
+            {currentRound >= roundCount ? <form action={finalizeSwiss.bind(null, id)}><ActionButton disabled={!active || matches.some(m => m.result === 'PENDING') || selectedRound !== currentRound}>Classifica finale</ActionButton></form> : <form action={advanceRound.bind(null, id, currentRound)}>
               <ActionButton disabled={!canAdvance}>
-                {currentRound >= roundCount
-                  ? 'Round previsti esauriti'
-                  : `Abbina round ${currentRound + 1}`}
+                {`Abbina round ${currentRound + 1}`}
               </ActionButton>
-            </form>
+            </form>}
             <button
               disabled={!editable}
               onClick={() => setManual(true)}
@@ -357,6 +361,7 @@ export function TournamentWorkspace({
             aria-label="Inserimento risultati"
           >
             <h2 className="mb-3 font-semibold">Risultati per tavolo</h2>
+            {historical && resultsEditable && <button type="button" aria-pressed={historyUnlocked} onClick={() => setHistoryUnlocked(!historyUnlocked)} className="mb-3 rounded border px-3 py-2 text-sm">{historyUnlocked ? '🔓 Blocca modifica' : '🔒 Sblocca modifica'}</button>}
             <label className="text-sm">
               Tavolo{' '}
               <input
@@ -383,6 +388,7 @@ export function TournamentWorkspace({
                         <span className="min-w-0 break-words text-sm font-medium">{name(pid)}</span>
                         <div className="relative flex gap-3">
                           <form action={submitMatchResult}>
+                            <input type="hidden" name="allowHistoricalEdit" value={String(historyUnlocked)} />
                             <input type="hidden" name="expectedRound" value={currentRound} />
                             <input type="hidden" name="expectedResult" value={selected.result} />
                             <input
@@ -405,7 +411,7 @@ export function TournamentWorkspace({
                                   selected.result ===
                                   (index === 0 ? 'P1_WIN' : 'P2_WIN')
                                 }
-                                disabled={!resultsEditable || selected.isBye}
+                                disabled={!canEditResult || selected.isBye}
                               />{' '}
                               Vince
                             </label>
@@ -439,6 +445,7 @@ export function TournamentWorkspace({
                   <p className="text-sm">BYE assegnato</p>
                 ) : (
                   <form action={submitMatchResult}>
+                            <input type="hidden" name="allowHistoricalEdit" value={String(historyUnlocked)} />
                             <input type="hidden" name="expectedRound" value={currentRound} />
                             <input type="hidden" name="expectedResult" value={selected.result} />
                     <input type="hidden" name="tournamentId" value={id} />

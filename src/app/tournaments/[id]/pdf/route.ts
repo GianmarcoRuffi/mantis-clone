@@ -8,9 +8,18 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   const kind = request.nextUrl.searchParams.get('type')
-  if (kind !== 'pairings' && kind !== 'standings') return new Response('Tipo PDF non valido.', { status: 400 })
+  if (kind !== 'pairings' && kind !== 'standings' && kind !== 'playoff') return new Response('Tipo PDF non valido.', { status: 400 })
   const tournament = await prisma.tournament.findUnique({ where: { id: params.id }, include: { enrollments: { include: { player: true } }, matches: true } })
   if (!tournament) return new Response('Torneo non trovato.', { status: 404 })
+  if (kind === 'playoff') {
+    const stage = Number(request.nextUrl.searchParams.get('stage'))
+    if (![1,2,3].includes(stage)) return new Response('Fase non valida.', { status: 400 })
+    const matches = await prisma.playoffMatch.findMany({ where: { tournamentId: params.id, stage }, orderBy: { tableNumber: 'asc' } })
+    if (!matches.length) return new Response('Fase non disponibile.', { status: 404 })
+    const name = (id: string) => { const p = tournament.enrollments.find(e => e.playerId === id)?.player; return p ? `${p.lastName} ${p.firstName}` : '-' }
+    const pdf = await createTournamentPdf({ title: tournament.name, subtitle: ['Quarti di finale', 'Semifinali', 'Finale'][stage-1], headers: ['Tavolo','Giocatore','Avversario','Vincitore'], widths: [.1,.3,.3,.3], rows: matches.map(m => [{ text: String(m.tableNumber) }, { text: name(m.player1Id), winner: m.winnerId === m.player1Id }, { text: name(m.player2Id), winner: m.winnerId === m.player2Id }, { text: m.winnerId ? name(m.winnerId) : 'Non riportato' }]) })
+    return new Response(new Uint8Array(pdf), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="top8-fase-${stage}.pdf"`, 'Cache-Control': 'no-store' } })
+  }
   const round = Number(request.nextUrl.searchParams.get('round') ?? tournament.currentRound)
   if (!Number.isSafeInteger(round) || round < 1 || !tournament.matches.some(m => m.roundNumber === round)) return new Response('Turno non disponibile.', { status: 400 })
   const players = new Map(tournament.enrollments.map(e => [e.playerId, e]))

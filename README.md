@@ -102,3 +102,23 @@ Prima di usare il clone in un torneo reale, considera questi punti ancora da spe
 - ricerca ed elenchi caricano tutti i giocatori; la dashboard può mostrare contatori non aggiornati dopo una modifica.
 
 L’implementazione delle regole di torneo e l’aggiornamento delle dipendenze sono fuori da questa preparazione. Il progetto usa Next.js 14, una versione non più supportata; prima di esporre l’applicazione in rete occorre pianificare un aggiornamento. La verifica dell’audit npm ha inoltre segnalato vulnerabilità nelle dipendenze, incluso un avviso DoS per applicazioni con Server Actions: il numero totale dell’audit non implica che ogni problema sia raggiungibile in questo progetto.
+
+## Turni automatici e Top 8
+
+I nuovi tornei Swiss propongono il numero automatico di turni in base agli iscritti;
+prima dell'avvio è possibile scegliere un conteggio personalizzato nella scheda
+Iscritti. Il conteggio si fissa al primo turno e non cambia con i Drop.
+I tavoli automatici seguono la classifica precedente, con il BYE in fondo.
+
+I risultati storici richiedono **Sblocca modifica**; cambiando turno o ricaricando
+la pagina il lucchetto si richiude. Dopo l'ultimo turno completo, **Classifica
+finale** conferma lo Swiss. Con almeno cinque turni e otto giocatori attivi,
+**Genera abbinamenti Top 8** apre quarti, semifinali e finale con teste di serie
+fisse. I playoff non modificano i punti Swiss. Per correggere lo Swiss bisogna
+prima annullare la Top 8; correggere un playoff precedente elimina, previa
+conferma, gli incontri delle fasi successive. Sono disponibili anche i PDF delle
+singole fasi. La chiusura di un torneo con playoff richiede il campione.
+
+Dopo l'aggiornamento applicare le migrazioni e rigenerare Prisma:
+`npx prisma migrate deploy` e `npm run db:generate`.
+Per la copia di test: `DATABASE_URL=file:./test.db npx prisma migrate deploy`.

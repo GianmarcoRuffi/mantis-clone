@@ -58,5 +58,9 @@ export function generatePairings(
     }
   }
 
-  return pairings
+  const ranks = new Map(sortedPlayers.map((p, i) => [p.playerId, i]))
+  const rank = (id: string | null) => id ? ranks.get(id) ?? Infinity : Infinity
+  return pairings.sort((a, b) => Number(a.isBye) - Number(b.isBye) ||
+    Math.min(rank(a.player1Id), rank(a.player2Id)) - Math.min(rank(b.player1Id), rank(b.player2Id)) ||
+    Math.max(rank(a.player1Id), rank(a.player2Id)) - Math.max(rank(b.player1Id), rank(b.player2Id)))
 }
