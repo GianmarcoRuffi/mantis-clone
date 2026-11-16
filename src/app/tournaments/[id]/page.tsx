@@ -16,6 +16,7 @@ import {
 } from '@/lib/actions'
 import { MATCH_RESULT, TOURN_PROGRESS } from '@/lib/constants'
 import { calculateStandings } from '@/lib/standings'
+import { PlayerPicker } from '@/components/player-picker'
 import { ConfirmSubmitButton } from '@/components/confirm-submit-button'
 import { TournamentWorkspace } from '@/components/tournament-workspace'
 import { manualPairingFingerprint } from '@/lib/manual-pairing'
@@ -239,6 +240,7 @@ export default async function TournamentDetailPage({
   const playersTab = searchParams?.tab === 'players'
   const baseHref = `/tournaments/${t.id}?round=${selectedRound}`
   const roundStatuses: Record<string, string> = {
+    'match-updated': 'Risultato salvato e classifiche aggiornate.',
     'round-incomplete': 'Inserisci tutti i risultati prima di continuare.',
     'round-stale':
       'Il round è stato modificato in un’altra finestra. Controlla la situazione aggiornata.',
@@ -355,17 +357,7 @@ export default async function TournamentDetailPage({
 
               <form action={enrollPlayer} className="flex gap-2">
                 <input type="hidden" name="tournamentId" value={t.id} />
-                <select
-                  name="playerId"
-                  className="flex-1 rounded border p-2"
-                  disabled={availablePlayers.length === 0}
-                >
-                  {availablePlayers.map((player) => (
-                    <option key={player.id} value={player.id}>
-                      {player.lastName} {player.firstName}
-                    </option>
-                  ))}
-                </select>
+                <PlayerPicker players={availablePlayers} />
                 <button
                   disabled={availablePlayers.length === 0}
                   className="rounded bg-indigo-600 px-3 py-2 text-sm text-white disabled:cursor-not-allowed disabled:bg-indigo-300"
@@ -501,6 +493,7 @@ export default async function TournamentDetailPage({
           standings={displayStandings}
           standingsRound={displayStandingsRound}
           editable={editable}
+          resultsEditable={t.progress === TOURN_PROGRESS.ACTIVE}
           active={t.progress === TOURN_PROGRESS.ACTIVE}
           canAdvance={canAdvance}
           baseline={manualPairingFingerprint(currentRoundMatches, {

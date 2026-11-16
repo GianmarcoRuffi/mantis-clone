@@ -75,3 +75,16 @@ test('pareggi e incontri in attesa non contano come vittorie o sconfitte', () =>
     assert.equal(standing.tiebreaker3, 0)
   }
 })
+
+test('una correzione storica aggiorna punti e spareggi senza cambiare gli incontri successivi', () => {
+  const matches = [win('A', 'B', 1), win('C', 'D', 1), win('A', 'C', 2), win('B', 'D', 2)]
+  const later = JSON.stringify(matches.slice(2))
+  const before = calculateStandings(['A', 'B', 'C', 'D'], matches)
+  matches[0] = { ...matches[0], result: MATCH_RESULT.P2_WIN, gamesWon1: 0, gamesWon2: 2 }
+  const after = calculateStandings(['A', 'B', 'C', 'D'], matches)
+  assert.equal(after.find(p => p.playerId === 'A')!.matchPoints, 3)
+  assert.equal(after.find(p => p.playerId === 'B')!.matchPoints, 6)
+  assert.notDeepEqual(after, before)
+  assert.equal(JSON.stringify(matches.slice(2)), later)
+  assert.equal(after.find(p => p.playerId === 'A')!.tiebreaker3, 1)
+})

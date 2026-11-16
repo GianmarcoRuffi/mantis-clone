@@ -28,6 +28,7 @@ function tournamentPathWithParams(
   tournamentId: string,
   options?: {
     round?: number
+    tab?: string
     status?: string
     manualPairing?: boolean
     sourceMatchId?: string
@@ -38,6 +39,8 @@ function tournamentPathWithParams(
   if (options?.round && options.round > 0) {
     params.set('round', String(options.round))
   }
+
+  if (options?.tab) params.set('tab', options.tab)
 
   if (options?.status) {
     params.set('status', options.status)
@@ -175,7 +178,7 @@ async function normalizeRoundTableNumbers(
   }
 }
 
-async function rebuildStoredStandings(tx: Prisma.TransactionClient, tournamentId: string) {
+async function rebuildStoredStandings(tx: Prisma.TransactionClient, tournamentId: string, fromRound = 0) {
   const tournament = await tx.tournament.findUnique({
     where: { id: tournamentId },
     include: {
@@ -192,13 +195,13 @@ async function rebuildStoredStandings(tx: Prisma.TransactionClient, tournamentId
   }
 
   const storedRounds = Array.from(
-    new Set(tournament.standings.map((standing) => standing.roundNumber))
+    new Set(tournament.standings.filter(s => s.roundNumber >= fromRound).map((standing) => standing.roundNumber))
   ).sort(
     (left, right) => left - right
   )
 
   await tx.standing.deleteMany({
-    where: { tournamentId },
+    where: { tournamentId, roundNumber: { gte: fromRound } },
   })
 
   if (storedRounds.length === 0) {
@@ -254,7 +257,7 @@ export async function enrollPlayer(formData: FormData) {
 
   if (existingEnrollment) {
     revalidatePath(tournamentPath(tournamentId))
-    redirect(tournamentPathWithParams(tournamentId, { status: 'player-already-enrolled' }))
+    redirect(tournamentPathWithParams(tournamentId, { tab: 'players', status: 'player-already-enrolled' }))
   }
 
   await prisma.enrollment.create({
@@ -265,7 +268,7 @@ export async function enrollPlayer(formData: FormData) {
   })
 
   revalidatePath(tournamentPath(tournamentId))
-  redirect(tournamentPathWithParams(tournamentId, { status: 'player-enrolled' }))
+  redirect(tournamentPathWithParams(tournamentId, { tab: 'players', status: 'player-enrolled' }))
 }
 
 export async function createAndEnrollPlayer(formData: FormData) {
@@ -303,7 +306,7 @@ export async function createAndEnrollPlayer(formData: FormData) {
 
   revalidatePath('/players')
   revalidatePath(tournamentPath(tournamentId))
-  redirect(tournamentPathWithParams(tournamentId, { status: 'player-created-enrolled' }))
+  redirect(tournamentPathWithParams(tournamentId, { tab: 'players', status: 'player-created-enrolled' }))
 }
 
 export async function removeEnrollment(playerId: string, tournamentId: string) {
@@ -487,14 +490,16 @@ export async function submitMatchResult(formData: FormData) {
     const tournament = await getTournamentState(tournamentId, tx)
     if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE) return null
     const match = tournament.matches.find(item => item.id === matchId)
-    if (!match || match.roundNumber !== tournament.currentRound ||
-        isRoundFinalized(tournament.standings, tournament.currentRound) ||
+    if (!match || match.roundNumber > tournament.currentRound ||
+        Number(formData.get('expectedRound')) !== tournament.currentRound ||
+        formData.get('expectedResult') !== match.result ||
         isPlaceholderMatch(match) || !match.player1Id || !match.player2Id || match.isBye) return null
 
     let result: string
     let gamesWon1: number
     let gamesWon2: number
     if (winnerId === '' || winnerId === MATCH_RESULT.PENDING) {
+      if (match.roundNumber !== tournament.currentRound || isRoundFinalized(tournament.standings, match.roundNumber)) return null
       result = MATCH_RESULT.PENDING
       gamesWon1 = 0
       gamesWon2 = 0
@@ -511,9 +516,14 @@ export async function submitMatchResult(formData: FormData) {
     await createTournamentSnapshot(tournamentId, SNAPSHOT_REASON.BEFORE_UPDATE_MATCH_RESULT,
       tournament.currentRound, tx)
     await tx.match.update({ where: { id: matchId }, data: { result, gamesWon1, gamesWon2 } })
-    return tournament.currentRound
+    await rebuildStoredStandings(tx, tournamentId, match.roundNumber)
+    await tx.tournamentSnapshot.deleteMany({ where: { tournamentId, reason: SNAPSHOT_REASON.BEFORE_ROUND_START, roundNumber: { gt: match.roundNumber } } })
+    return match.roundNumber
   })
-  if (round === null) return
+  if (round === null) {
+    revalidatePath(tournamentPath(tournamentId))
+    redirect(tournamentPathWithParams(tournamentId, { status: 'round-stale' }))
+  }
   revalidatePath(tournamentPath(tournamentId))
   redirect(tournamentPathWithParams(tournamentId, { round, status: 'match-updated' }))
 }

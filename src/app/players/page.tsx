@@ -12,16 +12,7 @@ export default async function PlayersPage({
   const query = searchParams?.q?.trim() ?? ''
   const status = searchParams?.status
 
-  const players = await prisma.player.findMany({
-    where: query
-      ? {
-          OR: [
-            { firstName: { contains: query } },
-            { lastName: { contains: query } },
-            { udeId: { contains: query } },
-          ],
-        }
-      : undefined,
+  const allPlayers = await prisma.player.findMany({
     orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     include: {
       enrollments: {
@@ -34,6 +25,9 @@ export default async function PlayersPage({
       },
     },
   })
+
+  const tokens = query.toLocaleLowerCase().split(/\s+/)
+  const players = allPlayers.filter(p => tokens.every(t => `${p.lastName} ${p.firstName} ${p.udeId ?? ''}`.toLocaleLowerCase().includes(t)))
 
   return (
     <div className="space-y-6">
@@ -65,6 +59,7 @@ export default async function PlayersPage({
             Cerca giocatore
           </label>
           <input
+            list="player-suggestions"
             id="q"
             type="text"
             name="q"
@@ -73,6 +68,7 @@ export default async function PlayersPage({
             className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
           />
         </div>
+        <datalist id="player-suggestions">{allPlayers.map(p => <option key={p.id} value={`${p.lastName} ${p.firstName}`} label={p.udeId ?? undefined} />)}</datalist>
         <div className="flex gap-2">
           <button
             type="submit"

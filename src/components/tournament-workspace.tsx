@@ -70,7 +70,7 @@ function AutoSubmitInput(props: {
         onChange={(event) => event.currentTarget.form?.requestSubmit()}
       />
       {pending && (
-        <span role="status" className="ml-1 text-xs text-slate-600">
+        <span role="status" className="absolute right-0 top-full whitespace-nowrap text-xs text-slate-600">
           Salvataggio…
         </span>
       )}
@@ -88,6 +88,7 @@ export function TournamentWorkspace({
   standings,
   standingsRound,
   editable,
+  resultsEditable,
   active,
   canAdvance,
   baseline,
@@ -104,6 +105,7 @@ export function TournamentWorkspace({
   standings: Standing[]
   standingsRound: number
   editable: boolean
+  resultsEditable: boolean
   active: boolean
   canAdvance: boolean
   baseline: string
@@ -264,14 +266,14 @@ export function TournamentWorkspace({
                             {m.tableNumber ?? '—'}
                           </button>
                         </td>
-                        <td className="p-3">
+                        <td className={`p-3 ${m.result === "P1_WIN" ? "bg-green-100" : ""}`}>
                           {players.find((p) => p.id === m.player1Id)
-                            ?.dropped && <span aria-label="Drop">× </span>}
+                            ?.dropped && <svg role="img" aria-label="Drop" viewBox="0 0 16 16" className="mr-1 inline-block h-4 w-4"><path d="M3 3L13 13M13 3L3 13" stroke="black" strokeWidth="5" strokeLinecap="round" /><path d="M3 3L13 13M13 3L3 13" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" /></svg>}
                           {name(m.player1Id)}
                         </td>
-                        <td className="p-3">
+                        <td className={`p-3 ${m.result === "P2_WIN" ? "bg-green-100" : ""}`}>
                           {players.find((p) => p.id === m.player2Id)
-                            ?.dropped && <span aria-label="Drop">× </span>}
+                            ?.dropped && <svg role="img" aria-label="Drop" viewBox="0 0 16 16" className="mr-1 inline-block h-4 w-4"><path d="M3 3L13 13M13 3L3 13" stroke="black" strokeWidth="5" strokeLinecap="round" /><path d="M3 3L13 13M13 3L3 13" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" /></svg>}
                           {m.isBye ? '- BYE -' : name(m.player2Id)}
                         </td>
                         <td className="p-3">
@@ -376,11 +378,13 @@ export function TournamentWorkspace({
                     pid && (
                       <div
                         key={pid}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded border p-2"
+                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded border p-2"
                       >
-                        <span className="text-sm font-medium">{name(pid)}</span>
-                        <div className="flex gap-3">
+                        <span className="min-w-0 break-words text-sm font-medium">{name(pid)}</span>
+                        <div className="relative flex gap-3">
                           <form action={submitMatchResult}>
+                            <input type="hidden" name="expectedRound" value={currentRound} />
+                            <input type="hidden" name="expectedResult" value={selected.result} />
                             <input
                               type="hidden"
                               name="tournamentId"
@@ -401,7 +405,7 @@ export function TournamentWorkspace({
                                   selected.result ===
                                   (index === 0 ? 'P1_WIN' : 'P2_WIN')
                                 }
-                                disabled={!editable || selected.isBye}
+                                disabled={!resultsEditable || selected.isBye}
                               />{' '}
                               Vince
                             </label>
@@ -435,6 +439,8 @@ export function TournamentWorkspace({
                   <p className="text-sm">BYE assegnato</p>
                 ) : (
                   <form action={submitMatchResult}>
+                            <input type="hidden" name="expectedRound" value={currentRound} />
+                            <input type="hidden" name="expectedResult" value={selected.result} />
                     <input type="hidden" name="tournamentId" value={id} />
                     <input type="hidden" name="matchId" value={selected.id} />
                     <input type="hidden" name="winnerId" value="" />
@@ -445,7 +451,7 @@ export function TournamentWorkspace({
                     </ActionButton>
                   </form>
                 )}
-                {!editable && (
+                {!resultsEditable && (
                   <p className="text-xs text-slate-600">
                     Risultati in sola lettura.
                   </p>
