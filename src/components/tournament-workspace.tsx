@@ -474,6 +474,10 @@ export function TournamentWorkspace({
         >
           {isStandings ? 'Mostra abbinamenti' : 'Mostra classifica'}
         </Link>
+        <div className="flex flex-wrap gap-2">
+          {selectedRound > 0 && <a className="rounded border bg-white px-4 py-2 text-sm" href={`/tournaments/${id}/pdf?type=pairings&round=${selectedRound}`}>Scarica abbinamenti PDF</a>}
+          {standingsRound > 0 && <a className="rounded border bg-white px-4 py-2 text-sm" href={`/tournaments/${id}/pdf?type=standings&round=${selectedRound}`}>Scarica classifica PDF</a>}
+        </div>
         {footerActions}
       </div>
       {manual && (
