@@ -18,6 +18,7 @@ import {
 } from './tournament-snapshots'
 import { generatePairings } from './swiss-pairing'
 import { calculateStandings } from './standings'
+import { isValidManualPairingDraft, manualPairingFingerprint, parseManualPairingDraft } from './manual-pairing'
 
 function tournamentPath(tournamentId: string) {
   return `/tournaments/${tournamentId}`
@@ -74,8 +75,8 @@ function isPlaceholderMatch(match: {
   return Boolean(match.player1Id) && !match.player2Id && !match.isBye && match.result === MATCH_RESULT.PENDING
 }
 
-async function getTournamentState(tournamentId: string) {
-  return prisma.tournament.findUnique({
+async function getTournamentState(tournamentId: string, tx: Prisma.TransactionClient = prisma) {
+  return tx.tournament.findUnique({
     where: { id: tournamentId },
     include: {
       enrollments: true,
@@ -83,6 +84,67 @@ async function getTournamentState(tournamentId: string) {
       standings: true,
     },
   })
+}
+
+type TournamentState = NonNullable<Awaited<ReturnType<typeof getTournamentState>>>
+
+async function finalizeRound(tx: Prisma.TransactionClient, tournament: TournamentState) {
+  if (isRoundFinalized(tournament.standings, tournament.currentRound)) return true
+  const matches = getRoundMatches(tournament.matches, tournament.currentRound)
+  if (!matches.length || matches.some(m => m.result === MATCH_RESULT.PENDING || isPlaceholderMatch(m))) return false
+
+  const standings = calculateStandings(
+    tournament.enrollments.map(e => e.playerId),
+    tournament.matches.filter(m => m.roundNumber <= tournament.currentRound)
+  )
+  if (standings.length) {
+    await tx.standing.createMany({ data: standings.map((standing, index) => ({
+      playerId: standing.playerId,
+      tournamentId: tournament.id,
+      roundNumber: tournament.currentRound,
+      matchPoints: standing.matchPoints,
+      tiebreaker1: standing.tiebreaker1,
+      tiebreaker2: standing.tiebreaker2,
+      tiebreaker3: standing.tiebreaker3,
+      gamesWon: standing.gamesWon,
+      gamesLost: standing.gamesLost,
+      gamesDrawn: standing.gamesDrawn,
+      rank: index + 1,
+    })) })
+  }
+  return true
+}
+
+async function generateNextRound(tx: Prisma.TransactionClient, tournament: TournamentState) {
+  const nextRound = tournament.currentRound + 1
+  await createTournamentSnapshot(tournament.id, SNAPSHOT_REASON.BEFORE_ROUND_START, nextRound, tx)
+  const standings = calculateStandings(tournament.enrollments.map(e => e.playerId), tournament.matches)
+  const standingsById = new Map(standings.map(s => [s.playerId, s]))
+  const pairings = generatePairings(nextRound, tournament.enrollments.filter(e => !e.dropped).map(e => {
+    const standing = standingsById.get(e.playerId)
+    return {
+      playerId: e.playerId,
+      matchPoints: standing?.matchPoints ?? 0,
+      tiebreaker1: standing?.tiebreaker1 ?? 0,
+      tiebreaker2: standing?.tiebreaker2 ?? 0,
+      tiebreaker3: standing?.tiebreaker3 ?? 0,
+      history: standing?.history ?? [],
+    }
+  }))
+  await tx.match.createMany({ data: pairings.map((pairing, index) => ({
+    tournamentId: tournament.id,
+    roundNumber: nextRound,
+    tableNumber: index + 1,
+    player1Id: pairing.player1Id,
+    player2Id: pairing.player2Id,
+    isBye: pairing.isBye,
+    isManual: false,
+    result: pairing.isBye ? MATCH_RESULT.P1_WIN : MATCH_RESULT.PENDING,
+    gamesWon1: pairing.isBye ? 2 : 0,
+    gamesWon2: 0,
+  })) })
+  await tx.tournament.update({ where: { id: tournament.id }, data: { currentRound: nextRound } })
+  return nextRound
 }
 
 async function normalizeRoundTableNumbers(
@@ -387,150 +449,73 @@ export async function restorePlayer(playerId: string, tournamentId: string) {
 }
 
 export async function startRound(tournamentId: string) {
-  const tournament = await getTournamentState(tournamentId)
-
-  if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE) {
-    return
-  }
-
-  const currentRoundMatches = getRoundMatches(tournament.matches, tournament.currentRound)
-  const currentRoundFinalized = isRoundFinalized(tournament.standings, tournament.currentRound)
-
-  if (
-    tournament.currentRound > 0 &&
-    currentRoundMatches.length > 0 &&
-    !currentRoundFinalized
-  ) {
-    return
-  }
-
-  if (tournament.currentRound >= tournament.roundCount) {
-    return
-  }
-
-  const nextRound = tournament.currentRound + 1
-  const activeEnrollments = tournament.enrollments
-    .filter((enrollment) => !enrollment.dropped)
-    .map((enrollment) => enrollment.playerId)
-
-  if (activeEnrollments.length === 0) {
-    return
-  }
-
-  await createTournamentSnapshot(tournamentId, SNAPSHOT_REASON.BEFORE_ROUND_START, nextRound)
-
-  const allEnrolledPlayerIds = tournament.enrollments.map((enrollment) => enrollment.playerId)
-  const calculatedStandings = calculateStandings(allEnrolledPlayerIds, tournament.matches)
-  const standingsByPlayerId = new Map(
-    calculatedStandings.map((standing) => [standing.playerId, standing])
-  )
-
-  const playerStandings = activeEnrollments.map((playerId) => {
-    const standing = standingsByPlayerId.get(playerId)
-
-    return {
-      playerId,
-      matchPoints: standing?.matchPoints ?? 0,
-      tiebreaker1: standing?.tiebreaker1 ?? 0,
-      tiebreaker2: standing?.tiebreaker2 ?? 0,
-      tiebreaker3: standing?.tiebreaker3 ?? 0,
-      history: standing?.history ?? [],
-    }
+  await prisma.$transaction(async tx => {
+    const tournament = await getTournamentState(tournamentId, tx)
+    if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE ||
+        tournament.currentRound >= tournament.roundCount ||
+        !tournament.enrollments.some(e => !e.dropped)) return
+    if (tournament.currentRound > 0 && !isRoundFinalized(tournament.standings, tournament.currentRound)) return
+    await generateNextRound(tx, tournament)
   })
-
-  const pairings = generatePairings(nextRound, playerStandings)
-
-  await prisma.$transaction(async (tx) => {
-    for (let index = 0; index < pairings.length; index += 1) {
-      const pairing = pairings[index]
-
-      await tx.match.create({
-        data: {
-          tournamentId,
-          roundNumber: nextRound,
-          tableNumber: index + 1,
-          player1Id: pairing.player1Id,
-          player2Id: pairing.player2Id,
-          isBye: pairing.isBye,
-          isManual: false,
-          result: pairing.isBye ? MATCH_RESULT.P1_WIN : MATCH_RESULT.PENDING,
-          gamesWon1: pairing.isBye ? 2 : 0,
-          gamesWon2: 0,
-        },
-      })
-    }
-
-    await tx.tournament.update({
-      where: { id: tournamentId },
-      data: { currentRound: nextRound },
-    })
-  })
-
   revalidatePath(tournamentPath(tournamentId))
+}
+
+export async function advanceRound(tournamentId: string, expectedRound: number) {
+  const outcome = await prisma.$transaction(async tx => {
+    const tournament = await getTournamentState(tournamentId, tx)
+    if (!tournament || !Number.isSafeInteger(expectedRound) || expectedRound !== tournament.currentRound ||
+        tournament.progress !== TOURN_PROGRESS.ACTIVE || tournament.currentRound >= tournament.roundCount) {
+      return { status: 'round-stale', round: tournament?.currentRound ?? 0 }
+    }
+    if (!tournament.enrollments.some(e => !e.dropped) ||
+        (tournament.currentRound > 0 && !await finalizeRound(tx, tournament))) {
+      return { status: 'round-incomplete', round: tournament.currentRound }
+    }
+    return { status: 'round-advanced', round: await generateNextRound(tx, tournament) }
+  })
+  revalidatePath(tournamentPath(tournamentId))
+  redirect(tournamentPathWithParams(tournamentId, outcome))
 }
 
 export async function submitMatchResult(formData: FormData) {
   const matchId = formData.get('matchId') as string
   const winnerId = formData.get('winnerId') as string
   const tournamentId = formData.get('tournamentId') as string
+  if (!matchId || !tournamentId || typeof winnerId !== 'string') return
 
-  const tournament = await getTournamentState(tournamentId)
+  const round = await prisma.$transaction(async tx => {
+    const tournament = await getTournamentState(tournamentId, tx)
+    if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE) return null
+    const match = tournament.matches.find(item => item.id === matchId)
+    if (!match || match.roundNumber !== tournament.currentRound ||
+        isRoundFinalized(tournament.standings, tournament.currentRound) ||
+        isPlaceholderMatch(match) || !match.player1Id || !match.player2Id || match.isBye) return null
 
-  if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE) {
-    return
-  }
+    let result: string
+    let gamesWon1: number
+    let gamesWon2: number
+    if (winnerId === '' || winnerId === MATCH_RESULT.PENDING) {
+      result = MATCH_RESULT.PENDING
+      gamesWon1 = 0
+      gamesWon2 = 0
+    } else if (winnerId === match.player1Id) {
+      result = MATCH_RESULT.P1_WIN
+      gamesWon1 = 2
+      gamesWon2 = 0
+    } else if (winnerId === match.player2Id) {
+      result = MATCH_RESULT.P2_WIN
+      gamesWon1 = 0
+      gamesWon2 = 2
+    } else return null
 
-  const match = tournament.matches.find((item) => item.id === matchId)
-
-  if (
-    !match ||
-    match.roundNumber !== tournament.currentRound ||
-    isRoundFinalized(tournament.standings, tournament.currentRound) ||
-    isPlaceholderMatch(match) ||
-    !match.player1Id ||
-    !match.player2Id
-  ) {
-    return
-  }
-
-  let result: string
-  let gamesWon1: number
-  let gamesWon2: number
-
-  if (winnerId === match.player1Id) {
-    result = MATCH_RESULT.P1_WIN
-    gamesWon1 = 2
-    gamesWon2 = 0
-  } else if (winnerId === match.player2Id) {
-    result = MATCH_RESULT.P2_WIN
-    gamesWon1 = 0
-    gamesWon2 = 2
-  } else {
-    return
-  }
-
-  await createTournamentSnapshot(
-    tournamentId,
-    SNAPSHOT_REASON.BEFORE_UPDATE_MATCH_RESULT,
-    tournament.currentRound
-  )
-
-  await prisma.match.update({
-    where: { id: matchId },
-    data: {
-      result,
-      gamesWon1,
-      gamesWon2,
-    },
+    await createTournamentSnapshot(tournamentId, SNAPSHOT_REASON.BEFORE_UPDATE_MATCH_RESULT,
+      tournament.currentRound, tx)
+    await tx.match.update({ where: { id: matchId }, data: { result, gamesWon1, gamesWon2 } })
+    return tournament.currentRound
   })
-
+  if (round === null) return
   revalidatePath(tournamentPath(tournamentId))
-  redirect(
-    tournamentPathWithParams(tournamentId, {
-      round: tournament.currentRound,
-      status: 'match-updated',
-    })
-  )
+  redirect(tournamentPathWithParams(tournamentId, { round, status: 'match-updated' }))
 }
 
 export async function endRound(tournamentId: string) {
@@ -633,35 +618,23 @@ export async function undoLastRound(tournamentId: string) {
 }
 
 export async function closeTournament(tournamentId: string) {
-  const tournament = await getTournamentState(tournamentId)
-
-  if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE) {
-    return
-  }
-
-  const currentRoundMatches = getRoundMatches(tournament.matches, tournament.currentRound)
-  const currentRoundFinalized = isRoundFinalized(tournament.standings, tournament.currentRound)
-
-  if (
-    tournament.currentRound > 0 &&
-    currentRoundMatches.length > 0 &&
-    !currentRoundFinalized
-  ) {
-    return
-  }
-
-  await createTournamentSnapshot(
-    tournamentId,
-    SNAPSHOT_REASON.BEFORE_CLOSE_TOURNAMENT,
-    tournament.currentRound || undefined
-  )
-
-  await prisma.tournament.update({
-    where: { id: tournamentId },
-    data: { progress: TOURN_PROGRESS.FINISHED },
+  const outcome = await prisma.$transaction(async tx => {
+    const tournament = await getTournamentState(tournamentId, tx)
+    if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE) return null
+    const matches = getRoundMatches(tournament.matches, tournament.currentRound)
+    if (tournament.currentRound > 0 && (!matches.length || matches.some(m => m.result === MATCH_RESULT.PENDING))) {
+      return { status: 'round-incomplete', round: tournament.currentRound }
+    }
+    await createTournamentSnapshot(tournamentId, SNAPSHOT_REASON.BEFORE_CLOSE_TOURNAMENT,
+      tournament.currentRound || undefined, tx)
+    if (tournament.currentRound > 0 && !await finalizeRound(tx, tournament)) {
+      throw new Error('Il round non può essere finalizzato.')
+    }
+    await tx.tournament.update({ where: { id: tournamentId }, data: { progress: TOURN_PROGRESS.FINISHED } })
+    return { status: 'tournament-closed', round: tournament.currentRound }
   })
-
   revalidatePath(tournamentPath(tournamentId))
+  if (outcome) redirect(tournamentPathWithParams(tournamentId, outcome))
 }
 
 export async function reopenTournament(tournamentId: string) {
@@ -770,6 +743,68 @@ export async function repairCurrentRound(tournamentId: string) {
   })
 
   await startRound(tournamentId)
+}
+
+export async function saveManualPairings(formData: FormData) {
+  const tournamentId = String(formData.get('tournamentId') ?? '')
+  const round = Number(formData.get('round'))
+  const baseline = String(formData.get('baseline') ?? '')
+  const draft = parseManualPairingDraft(String(formData.get('draft') ?? ''))
+  if (!tournamentId) return
+
+  const outcome = await prisma.$transaction(async tx => {
+    const tournament = await getTournamentState(tournamentId, tx)
+    const currentRound = tournament?.currentRound ?? 0
+    const stale = { round: currentRound, status: 'manual-pairing-stale' }
+    if (!tournament || !Number.isSafeInteger(round) || round !== currentRound ||
+        tournament.progress !== TOURN_PROGRESS.ACTIVE || currentRound === 0 ||
+        isRoundFinalized(tournament.standings, currentRound)) return stale
+    const matches = getRoundMatches(tournament.matches, currentRound)
+    if (baseline !== manualPairingFingerprint(matches, tournament)) return stale
+    if (!draft || !draft.length || !matches.length || !isValidManualPairingDraft(draft, matches)) {
+      return { round: currentRound, status: 'manual-pairing-invalid' }
+    }
+
+    // Original rows keep their IDs, results, flags and table numbers. Persisted
+    // legacy placeholders become automatic BYEs just like new unpaired players.
+    const preservedIds = draft.flatMap(row => {
+      const original = row.id ? matches.find(match => match.id === row.id) : undefined
+      return original && !isPlaceholderMatch(original) ? [original.id] : []
+    })
+    const newRows = draft.filter(row => !row.id || !preservedIds.includes(row.id))
+    if (!newRows.length && preservedIds.length === matches.length) {
+      return { round: currentRound, status: 'manual-pairings-saved' }
+    }
+    await createTournamentSnapshot(tournamentId, SNAPSHOT_REASON.BEFORE_MANUAL_PAIRING_CHANGE, currentRound, tx)
+    await tx.match.deleteMany({ where: { tournamentId, roundNumber: currentRound, id: { notIn: preservedIds } } })
+
+    const usedTables = new Set(draft.flatMap(row => row.tableNumber === null ? [] : [row.tableNumber]))
+    let nextTable = 1
+    for (const row of newRows) {
+      let tableNumber = row.tableNumber
+      if (tableNumber === null) {
+        while (usedTables.has(nextTable)) nextTable += 1
+        tableNumber = nextTable
+        usedTables.add(tableNumber)
+      }
+      const isBye = row.player2Id === null
+      await tx.match.create({ data: {
+        tournamentId,
+        roundNumber: currentRound,
+        tableNumber,
+        player1Id: row.player1Id,
+        player2Id: row.player2Id,
+        isBye,
+        isManual: true,
+        result: isBye ? MATCH_RESULT.P1_WIN : MATCH_RESULT.PENDING,
+        gamesWon1: isBye ? 2 : 0,
+        gamesWon2: 0,
+      } })
+    }
+    return { round: currentRound, status: 'manual-pairings-saved' }
+  })
+  revalidatePath(tournamentPath(tournamentId))
+  redirect(tournamentPathWithParams(tournamentId, outcome))
 }
 
 export async function splitManualPairing(matchId: string, tournamentId: string) {

@@ -151,7 +151,7 @@ main().catch(error => {
         tournament: '*', round: 0, player: '*', layer: 'isolation', field: 'logicalDatabaseSha256', expected: before, actual: after,
       }], detail: 'Impronta logica prima/dopo; modifiche concorrenti esterne vengono segnalate come differenze.' })
   }
-  process.exitCode = saveReport('ui', checks, {
+  process.exitCode = saveReport(process.env.MANTIS_UI_CONTROLS_ONLY === '1' ? 'ui-controls' : 'ui', checks, {
     isolation: 'SQLite read-only backup to disposable database; separate Next workspace; original databases untouched by runner',
     referencePolicy: 'Missing legacy exports remain BLOCKED even if internal consistency checks pass',
     coverage: { closedRounds: checks.filter(c => c.layer === 'closed-round/ui').length,

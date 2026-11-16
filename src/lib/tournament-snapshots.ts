@@ -1,4 +1,5 @@
 import { prisma } from './db'
+import type { Prisma } from '@prisma/client'
 
 type TournamentSnapshotPayload = {
   tournament: {
@@ -48,9 +49,10 @@ function parseSnapshotPayload(data: string): TournamentSnapshotPayload {
 export async function createTournamentSnapshot(
   tournamentId: string,
   reason: string,
-  roundNumber?: number
+  roundNumber?: number,
+  tx: Prisma.TransactionClient = prisma
 ) {
-  const tournament = await prisma.tournament.findUnique({
+  const tournament = await tx.tournament.findUnique({
     where: { id: tournamentId },
     include: {
       enrollments: {
@@ -118,7 +120,7 @@ export async function createTournamentSnapshot(
     })),
   }
 
-  return prisma.tournamentSnapshot.create({
+  return tx.tournamentSnapshot.create({
     data: {
       tournamentId,
       reason,

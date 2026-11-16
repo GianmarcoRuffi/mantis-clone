@@ -12,6 +12,7 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
   const browser = await chromium.launch({ headless: process.env.MANTIS_LEGACY_HEADLESS === '1' })
   const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } })
   const page = await context.newPage()
+  page.on('dialog', dialog => dialog.accept())
   page.setDefaultTimeout(30_000)
   page.setDefaultNavigationTimeout(90_000)
   const browserErrors: string[] = []
@@ -41,7 +42,10 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
     has: target.getByRole('button', { name, exact: true }),
   })
   async function readUi(f: Fixture, target = page): Promise<Standing[]> {
-    const rows = await target.locator('table tbody tr').evaluateAll(elements =>
+    const url = new URL(target.url())
+    url.searchParams.set('view', 'standings')
+    await visit(url.toString(), target)
+    const rows = await target.getByRole('table', { name: 'Classifica', exact: true }).locator('tbody tr').evaluateAll(elements =>
       elements.map(e => Array.from(e.querySelectorAll('td'), c => c.textContent?.trim() ?? '')))
     return rows.filter(cells => cells.length === 6).map(cells => {
       const playerId = cells[1].replace(`Legacy${f.legacyTournamentId} `, '')
@@ -86,35 +90,32 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
       if (m.gamesWon1 !== score[0] || m.gamesWon2 !== score[1])
         diff(match.player1Id, 'cloneGameScore', score, [m.gamesWon1, m.gamesWon2])
     }
-    // Read displayed outcomes too, including historical and post-restart pages.
+    await visit(`${baseUrl}/tournaments/${tournamentId}?round=${round}&view=pairings`)
+    const table = page.getByRole('table', { name: 'Abbinamenti', exact: true })
     for (const match of expected) {
-      if (match.isBye) {
-        const card = page.locator('div.rounded.border.bg-white.p-4.shadow-sm').filter({ hasText: `Legacy${f.legacyTournamentId} ${match.player1Id}` })
-        if (await card.getByText('- BYE -', { exact: true }).count() !== 1)
-          diff(match.player1Id, 'uiBye', true, false)
-      } else {
-        const label = `Vince Legacy${f.legacyTournamentId} ${match.winnerId}`
-        if (await page.getByText(label, { exact: true }).count() !== 1)
-          diff(match.player1Id, 'uiWinner', label, 'missing or duplicate')
-      }
+      const row = table.getByRole('row').filter({ hasText: `Legacy${f.legacyTournamentId} ${match.player1Id}` })
+      assert.equal(await row.count(), 1, 'Each player appears in exactly one pairing')
+      if (match.isBye) assert.match(await row.innerText(), /BYE/)
+      else assert.match(await row.innerText(), new RegExp(`Vince Legacy${f.legacyTournamentId} ${match.winnerId}`))
     }
     add(f.legacyTournamentId, round, layer, differences)
   }
-  async function verifyRound(f: Fixture, tournamentId: string, round: number, aliases: Map<string, string>, phase: string) {
+  async function verifyRound(f: Fixture, tournamentId: string, round: number, aliases: Map<string, string>, phase: string, finalized = true) {
     await visit(`${baseUrl}/tournaments/${tournamentId}?round=${round}`)
     const reference = loadReference(f)
     const ui = await readUi(f)
     const stored = await persisted(tournamentId, round, aliases)
     const calc = await calculated(tournamentId, round, aliases)
-    for (const [layer, rows] of [['calculation', calc], ['stored', stored], ['ui', ui]] as const)
+    for (const [layer, rows] of [['calculation', calc], ...(finalized ? [['stored', stored] as const] : []), ['ui', ui]] as const)
       checks.push(referenceCheck(f, reference, round, `${phase}/${layer}`, rows))
-    consistency(f, round, `${phase}/stored-v-calculation`, calc, stored)
-    consistency(f, round, `${phase}/ui-v-stored`, stored, ui)
+    if (finalized) consistency(f, round, `${phase}/stored-v-calculation`, calc, stored)
+    else assert.equal(stored.length, 0, 'Completed round is persisted only on advance or tournament close')
+    consistency(f, round, `${phase}/ui-v-calculation`, calc, ui)
     await verifyResults(f, tournamentId, round, aliases, `${phase}/results`)
     return ui
   }
   try {
-    for (const legacyId of cases) {
+    for (const legacyId of process.env.MANTIS_UI_CONTROLS_ONLY === '1' ? [] : cases) {
       const f = loadFixture(legacyId)
       // Validate any supplied reference before starting the replay.
       loadReference(f)
@@ -131,6 +132,7 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
       await page.waitForURL(url => /^\/tournaments\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith('/new'))
       const tournamentId = new URL(page.url()).pathname.split('/').at(-1)!
       for (const alias of f.players) {
+        await visit(`${baseUrl}/tournaments/${tournamentId}?tab=players`)
         const form = formFor('Crea e Iscrivi')
         await form.locator('input[name=firstName]').fill(alias)
         await form.locator('input[name=lastName]').fill(`Legacy${legacyId}`)
@@ -145,68 +147,111 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
       for (const round of f.rounds) {
         currentRound = round.number
         console.log(`  ${legacyId}: turno ${round.number}`)
-        await action(page, () => page.getByRole('button', { name: `Avvia Round ${round.number}`, exact: true }).click())
         await visit(`${baseUrl}/tournaments/${tournamentId}`)
-        consistency(f, round.number, 'open-round/previous-standings', previousUi, await readUi(f))
-        assert.equal(await page.getByRole('button', { name: 'Fine Round', exact: true }).isEnabled(), false)
-        const generated = await db.match.findMany({ where: { tournamentId, roundNumber: round.number } })
-        // Prepare confirmations while the pool is empty. The current UI hides the next
-        // split confirmation once a first player has entered the manual pool.
-        const confirmations: Page[] = []
-        try {
-          for (const m of generated) {
-            const tab = await context.newPage()
-            confirmations.push(tab)
-            await visit(`${baseUrl}/tournaments/${tournamentId}?round=${round.number}&manualPairing=1&sourceMatchId=${m.id}`, tab)
-            await tab.getByRole('button', { name: 'Conferma Split', exact: true }).waitFor()
-          }
-          for (let index = 0; index < confirmations.length; index++) {
-            const tab = confirmations[index]
-            await action(tab, () => tab.getByRole('button', { name: 'Conferma Split', exact: true }).click())
-            if (index === 0 && generated.length > 1) {
-              await visit(`${baseUrl}/tournaments/${tournamentId}?round=${round.number}&manualPairing=1&sourceMatchId=${generated[1].id}`)
-              const available = await page.getByRole('button', { name: 'Conferma Split', exact: true }).count()
-              const differences: Difference[] = available ? [] : [{ tournament: legacyId, round: round.number,
-                player: '*', layer: 'manual-pool-navigation', field: 'splitConfirmationAvailable', expected: true, actual: false }]
-              add(legacyId, round.number, 'manual-pool-navigation', differences,
-                available ? undefined : 'Conferma Split scompare con pool attivo. Replay proseguito con conferme predisposte in schede separate; nessuna modifica applicativa.')
-              if (!available && round.number === 1)
-                await page.screenshot({ path: path.join(artifacts, `${legacyId}-manual-pool.png`), fullPage: true })
-            }
-          }
-        } finally { await Promise.all(confirmations.map(tab => tab.close())) }
-        await visit(`${baseUrl}/tournaments/${tournamentId}?round=${round.number}&manualPairing=1`)
-        for (const m of round.matches.filter(m => !m.isBye)) {
-          const form = formFor('Crea Abbinamento Manuale')
-          await form.locator('select[name=player1Id]').selectOption(ids.get(m.player1Id)!)
-          await form.locator('select[name=player2Id]').selectOption(ids.get(m.player2Id!)!)
-          await action(page, () => form.getByRole('button', { name: 'Crea Abbinamento Manuale', exact: true }).click())
-        }
-        for (const m of round.matches.filter(m => m.isBye)) {
-          const form = formFor('Assegna BYE')
-          await form.locator('select[name=playerId]').selectOption(ids.get(m.player1Id)!)
-          await action(page, () => form.getByRole('button', { name: 'Assegna BYE', exact: true }).click())
-        }
+        await action(page, () => page.getByRole('button', { name: `Abbina round ${round.number}`, exact: true }).click())
+        if (round.number > 1) await verifyRound(f, tournamentId, round.number - 1, aliases, 'closed-round')
         await visit(`${baseUrl}/tournaments/${tournamentId}?round=${round.number}`)
-        for (const m of round.matches.filter(m => !m.isBye)) {
-          const winner = page.locator(`input[type=radio][name=winnerId][value="${ids.get(m.winnerId)}"]`)
-          await action(page, () => winner.check())
-          await visit(`${baseUrl}/tournaments/${tournamentId}?round=${round.number}`)
-          assert.ok(await winner.isChecked(), `Winner not visible: ${legacyId}/${round.number}/${m.winnerId}`)
-          consistency(f, round.number, `partial/${m.winnerId}/previous-standings`, previousUi, await readUi(f))
+        consistency(f, round.number, 'open-round/previous-standings', previousUi, await readUi(f))
+        await visit(`${baseUrl}/tournaments/${tournamentId}?round=${round.number}`)
+        assert.equal(await page.getByRole('button', { name: 'Fine Round', exact: true }).count(), 0)
+        const generated = await db.match.findMany({ where: { tournamentId, roundNumber: round.number } })
+        await page.getByRole('button', { name: 'Abbinamenti manuali', exact: true }).click()
+        const dialog = page.getByRole('dialog', { name: 'Abbinamenti manuali' })
+        for (const match of generated) {
+          await dialog.getByRole('option').filter({ hasText: `Legacy${legacyId} ${aliases.get(match.player1Id!)}` }).click()
+          await dialog.getByRole('button', { name: 'Split →', exact: true }).click()
         }
-        await verifyResults(f, tournamentId, round.number, aliases, 'before-close/results')
-        await action(page, () => page.getByRole('button', { name: 'Fine Round', exact: true }).click())
-        previousUi = await verifyRound(f, tournamentId, round.number, aliases, 'closed-round')
-        await page.reload({ waitUntil: 'networkidle' })
-        consistency(f, round.number, 'reload/ui', previousUi, await readUi(f))
+        assert.deepEqual(await db.match.findMany({ where: { tournamentId, roundNumber: round.number } }), generated,
+          'Splits stay in the draft until Save and Exit')
+        if (round.number === 1) {
+          await dialog.getByRole('button', { name: 'Annulla', exact: true }).click()
+          assert.deepEqual(await db.match.findMany({ where: { tournamentId, roundNumber: round.number } }), generated,
+            'Cancel discards all splits without restoring database checkpoints')
+          await page.getByRole('button', { name: 'Abbinamenti manuali', exact: true }).click()
+          for (const match of generated) {
+            await dialog.getByRole('option').filter({ hasText: `Legacy${legacyId} ${aliases.get(match.player1Id!)}` }).click()
+            await dialog.getByRole('button', { name: 'Split →', exact: true }).click()
+          }
+        }
+        for (const match of round.matches.filter(m => !m.isBye)) {
+          await dialog.getByRole('checkbox', { name: `Abbina Legacy${legacyId} ${match.player1Id}`, exact: true }).check()
+          await dialog.getByRole('checkbox', { name: `Abbina Legacy${legacyId} ${match.player2Id}`, exact: true }).check()
+          await dialog.getByRole('button', { name: '← Abbina', exact: true }).click()
+        }
+        await action(page, () => dialog.getByRole('button', { name: 'Salva ed esci', exact: true }).click())
+        add(legacyId, round.number, 'manual-pool-navigation', [])
+        const played = round.matches.filter(m => !m.isBye)
+        for (let index = 0; index < played.length; index++) {
+          const match = played[index]
+          await visit(`${baseUrl}/tournaments/${tournamentId}?round=${round.number}`)
+          await page.getByRole('table', { name: 'Abbinamenti', exact: true }).getByRole('row')
+            .filter({ hasText: `Legacy${legacyId} ${match.player1Id}` }).click()
+          const winner = page.locator(`input[type=radio][name=winnerId][value="${ids.get(match.winnerId)}"]`)
+          await action(page, () => winner.click())
+          if (round.number === 1 && index === 0) {
+            await page.getByRole('table', { name: 'Abbinamenti', exact: true }).getByRole('row')
+              .filter({ hasText: `Legacy${legacyId} ${match.player1Id}` }).click()
+            await action(page, () => page.getByRole('button', { name: 'Non riportato', exact: true }).click())
+            const reset = await db.match.findFirstOrThrow({ where: { tournamentId, roundNumber: round.number, player1Id: ids.get(match.player1Id) } })
+            assert.equal(reset.result, 'PENDING')
+            assert.equal(reset.gamesWon1 + reset.gamesWon2, 0)
+            await page.getByRole('table', { name: 'Abbinamenti', exact: true }).getByRole('row')
+              .filter({ hasText: `Legacy${legacyId} ${match.player1Id}` }).click()
+            await action(page, () => winner.click())
+            const drop = page.getByRole('checkbox', { name: `Drop Legacy${legacyId} ${match.player1Id}`, exact: true })
+            await action(page, () => drop.click())
+            assert.equal((await db.enrollment.findUniqueOrThrow({ where: { playerId_tournamentId: { playerId: ids.get(match.player1Id)!, tournamentId } } })).dropped, true)
+            await action(page, () => drop.click())
+            assert.equal((await db.enrollment.findUniqueOrThrow({ where: { playerId_tournamentId: { playerId: ids.get(match.player1Id)!, tournamentId } } })).dropped, false)
+          }
+          if (index < played.length - 1)
+            consistency(f, round.number, `partial/${match.winnerId}/previous-standings`, previousUi, await readUi(f))
+        }
+        previousUi = await verifyRound(f, tournamentId, round.number, aliases, 'completed-round', false)
         await page.screenshot({ path: path.join(artifacts, `${legacyId}-round-${round.number}.png`), fullPage: true })
       }
+      await visit(`${baseUrl}/tournaments/${tournamentId}`)
       await action(page, () => page.getByRole('button', { name: 'Chiudi Torneo', exact: true }).click())
       assert.equal((await db.tournament.findUniqueOrThrow({ where: { id: tournamentId } })).progress, 'FINISHED')
+      await verifyRound(f, tournamentId, f.rounds.length, aliases, 'closed-round')
       for (const r of f.rounds) await verifyRound(f, tournamentId, r.number, aliases, 'history')
       completed.push({ fixture: f, id: tournamentId, aliases })
     }
+    console.log('Regressioni: bozza superata, checkpoint, rigenerazione e annullamento round')
+    const smokePlayers = completed.length ? Array.from(completed[0].aliases.keys()).slice(0, 4) : await Promise.all(Array.from({ length: 4 }, async (_, index) => (await db.player.create({ data: { firstName: `P${index}`, lastName: 'UI Regression' } })).id))
+    const smoke = await db.tournament.create({ data: { name: 'UI regression', roundCount: 2,
+      enrollments: { create: smokePlayers.map(playerId => ({ playerId })) } } })
+    const smokeUrl = `${baseUrl}/tournaments/${smoke.id}`
+    await visit(smokeUrl)
+    await action(page, () => page.getByRole('button', { name: 'Abbina round 1', exact: true }).click())
+    assert.equal(await page.getByRole('button', { name: 'Abbina round 2', exact: true }).isDisabled(), true)
+    assert.equal(await page.getByRole('button', { name: 'Chiudi Torneo', exact: true }).isDisabled(), true)
+    const staleTab = await context.newPage()
+    try {
+      await visit(smokeUrl, staleTab)
+      await staleTab.getByRole('button', { name: 'Abbinamenti manuali', exact: true }).click()
+      const first = await db.match.findFirstOrThrow({ where: { tournamentId: smoke.id }, orderBy: { tableNumber: 'asc' } })
+      await page.getByRole('button', { name: `Seleziona tavolo ${first.tableNumber}`, exact: true }).click()
+      await action(page, () => page.locator(`input[name=winnerId][value="${first.player1Id}"]`).click())
+      const beforeStale = await db.match.findMany({ where: { tournamentId: smoke.id } })
+      await action(staleTab, () => staleTab.getByRole('button', { name: 'Salva ed esci', exact: true }).click())
+      await staleTab.waitForURL(url => url.searchParams.get('status') === 'manual-pairing-stale')
+      assert.deepEqual(await db.match.findMany({ where: { tournamentId: smoke.id } }), beforeStale)
+      if (await page.locator('details').getAttribute('open') === null) await page.getByText('Altre azioni', { exact: true }).click()
+      await action(page, () => page.getByRole('button', { name: 'Annulla ultima azione', exact: true }).click())
+      assert.equal((await db.match.findUniqueOrThrow({ where: { id: first.id } })).result, 'PENDING')
+      await visit(smokeUrl)
+      await action(page, () => page.getByRole('button', { name: 'Rigenera abbinamenti', exact: true }).click())
+      const regenerated = await db.match.findMany({ where: { tournamentId: smoke.id } })
+      assert.equal(regenerated.length, 2)
+      assert.ok(regenerated.every(match => match.result === 'PENDING'))
+      assert.ok(regenerated.every(match => match.id !== first.id))
+      if (await page.locator('details').getAttribute('open') === null) await page.getByText('Altre azioni', { exact: true }).click()
+      await action(page, () => page.getByRole('button', { name: 'Annulla ultimo round', exact: true }).click())
+      assert.equal((await db.tournament.findUniqueOrThrow({ where: { id: smoke.id } })).currentRound, 0)
+      assert.equal(await db.match.count({ where: { tournamentId: smoke.id } }), 0)
+      add('*', 0, 'round-controls-and-stale-draft', [])
+    } finally { await staleTab.close() }
     console.log('Riavvio server e verifica di tutti i turni persistiti')
     await restart()
     for (const t of completed) for (const round of t.fixture.rounds)

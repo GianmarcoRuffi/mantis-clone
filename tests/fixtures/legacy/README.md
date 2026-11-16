@@ -102,6 +102,11 @@ valori alterati, giocatori mancanti e differenze nell'ordine dei pari merito.
 La prova UI richiede `prisma/test.db` (preparabile con `npm run db:test:prepare`) e
 Playwright/Chromium. Apre un browser visibile; per CI senza display si può impostare
 `MANTIS_LEGACY_HEADLESS=1 npm run test:legacy:ui`.
+Per eseguire soltanto le regressioni dei controlli (bozza superata fra due schede,
+checkpoint, rigenerazione e annullamento round), usare
+`MANTIS_UI_CONTROLS_ONLY=1 MANTIS_LEGACY_HEADLESS=1 npm run test:legacy:ui`:
+il rapporto separato è `test-results/legacy/ui-controls.md`. Anche questa modalità
+usa esclusivamente una copia temporanea del database.
 Crea un backup SQLite coerente e privato in una directory temporanea, elimina i dati
 personali **soltanto nella copia temporanea**, poi crea entrambi i tornei tramite UI.
 Anche la build Next è temporanea: non usa `.next` e non riutilizza server già aperti.

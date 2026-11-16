@@ -43,6 +43,24 @@ npm run db:test:prepare
 
 Il comando di preparazione si ferma se la copia esiste. La rimozione esplicita cancella **solo la copia di test** e ne consente la ricreazione dal database principale.
 
+## Gestione del torneo
+
+La scheda **Iscritti** raccoglie le iscrizioni; **Torneo** presenta abbinamenti e
+classifica a sinistra, comandi e inserimento risultati a destra, come nel Mantis
+originale. Seleziona una riga o un numero di tavolo per registrare il vincitore,
+segnare il Drop oppure riportare il risultato a **Non riportato**.
+
+**Abbina round** genera il primo turno o, quando tutti i risultati sono presenti,
+chiude quello corrente e genera il successivo. Non occorre premere “Fine Round”.
+**Chiudi torneo** salva anche la classifica dell'ultimo turno completo. La
+navigazione fra round precedenti e successivi consulta soltanto turni esistenti.
+
+In **Abbinamenti manuali**, gli split e i nuovi incontri restano in bozza fino a
+**Salva ed esci**. **Annulla** li scarta tutti. Al salvataggio, i giocatori lasciati
+senza avversario ricevono un BYE; incontri e BYE non modificati conservano i loro
+risultati. Se nel frattempo il torneo è cambiato, riaprire la finestra prima di
+riprovare. I comandi di ripristino sono raccolti in **Altre azioni**.
+
 ## Spareggi della classifica
 
 - **T1:** somma delle differenze tra vittorie e sconfitte degli avversari incontrati. Il contributo di ogni singolo avversario è limitato a un minimo di −3; il totale T1 può essere inferiore a −3.

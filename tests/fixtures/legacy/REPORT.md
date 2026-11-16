@@ -1,49 +1,47 @@
-# Esito del confronto — 10 novembre 2026
+# Esito del confronto — 16 novembre 2026
 
 **La coincidenza con il legacy non è ancora certificabile:** mancano gli export
 XML/HTML delle classifiche originali. Le fixture contengono incontri autentici;
 nessuna classifica attesa è stata ricavata dal clone.
 
-## Verifiche eseguite
+## Verifiche aggiornate
 
-| Verifica | Esito |
-|---|---|
-| Adattatore Access e strumenti di confronto | 13 test passati: 5 Python, 8 Node |
-| Formule di classifica già presenti | 3 test passati |
-| TypeScript | `npx tsc --noEmit --incremental false` passato |
-| Confronto delle sette classifiche con il legacy | 7 BLOCKED, uscita 2 |
-| Replay UI completo di 132 e 134 | 7 turni, 61 righe giocatore-turno; completati anche storico e riavvio |
-| Coerenza fra calcolo, database e classifica visualizzata | Nessuna differenza nei due casi |
-| Risultati, destinatari dei bye, turno parziale e ricaricamento | Controlli passati |
-| Isolamento nell'esecuzione completa | Marcatore nella copia dedicata e impronte logiche dei database originali: PASS |
+Il replay UI aggiornato completa i tornei 132 e 134 (sette turni, 61 righe
+giocatore-turno), la consultazione dello storico e il riavvio del server.
+Il primo replay completo della nuova interfaccia ha prodotto **117 PASS, 0 FAIL,
+77 BLOCKED**, uscita **2**. I blocchi riguardano esclusivamente l'assenza dei
+riferimenti originali: calcolo, dati salvati e UI risultano coerenti fra loro.
+Un secondo replay sulla UI aggiornata ha completato tutti i sette turni, poi si è
+fermato nei controlli supplementari per un'asserzione del test eseguita prima del
+completamento della navigazione (`ui.md`: 95 PASS, 2 FAIL, 56 BLOCKED). L'attesa
+è stata corretta; un successivo tentativo dei soli controlli ha evidenziato un menu
+aperto che copriva il comando di rigenerazione nel test. Anche questa sequenza è
+stata corretta.
 
-Il rapporto UI contiene **117 PASS, 7 FAIL, 63 BLOCKED**. I 63 blocchi sono i
-confronti con il riferimento legacy per sette turni, tre livelli (calcolo, dati
-persistiti, UI) e tre fasi (fine turno, storico, dopo riavvio). Non sono sette
-classifiche legacy verificate: restano riferimenti assenti.
+La riesecuzione finale dei soli controlli è **PASS: 5 PASS, 0 FAIL, 0 BLOCKED**,
+uscita **0** ([rapporto controlli](../../../test-results/legacy/ui-controls.md)).
+Verifica bozza superata fra due schede senza sovrascritture, annullamento ultima
+azione, rigenerazione, annullamento round, blocco avanzamento/chiusura con risultati
+mancanti e isolamento dei database. Il riavvio completo con verifica dei sette
+round è stato superato nel primo replay; non è stato ripetuto dopo le sole correzioni
+del test. `ui.md` conserva l'esito del secondo tentativo, non un nuovo PASS completo.
 
-L'uscita UI è **1 (FAIL)** per il problema del popup descritto sotto. L'assenza dei
-riferimenti resta comunque visibile come BLOCKED nei singoli controlli.
-Rapporti dettagliati e classifiche osservate: [calcolo](../../../test-results/legacy/calculation.md),
+La suite usa il comando unico “Abbina round”, verifica la classifica del round
+completato prima dell'avanzamento e quella persistita dopo avanzamento/chiusura.
+Copre inoltre reset “Non riportato”, Drop/Ripristina nello stesso round,
+modifiche manuali in bozza, annullamento e assegnazione dei BYE residui.
+
+Rapporti dettagliati: [calcolo](../../../test-results/legacy/calculation.md),
 [interfaccia](../../../test-results/legacy/ui.md) e relativi JSON nella stessa cartella.
-Questi artefatti locali sono esclusi da Git e si rigenerano eseguendo i comandi della guida.
+Questi artefatti locali sono esclusi da Git e si rigenerano con la procedura documentata.
 
-## Problema riprodotto: secondo split con pool manuale attivo
+## Split multipli: problema risolto
 
-1. Avviare un turno con almeno due incontri.
-2. Aprire “Split pairing” sul primo incontro e confermare.
-3. Aprire “Split pairing” su un altro incontro ancora abbinato.
-4. Il popup mostra il pool già attivo, ma non “Conferma Split” per l'incontro scelto.
-
-La condizione del popup mostra la conferma soltanto quando non ci sono giocatori
-nel pool. Il problema si ripete in tutti e sette i turni. Evidenze visive:
-[torneo 132](../../../test-results/legacy/132-manual-pool.png),
-[torneo 134](../../../test-results/legacy/134-manual-pool.png).
-
-Per completare il confronto, la suite apre le conferme in schede separate prima
-del primo split e poi esegue le azioni una alla volta. Questo permette di usare le
-azioni UI esistenti e rende esplicito il limite dell'interfaccia. Non sono state
-corrette le regole o le funzioni dell'applicazione.
+Il blocco del secondo split con pool già attivo, rilevato nel replay del
+10 novembre, è risolto dalla nuova finestra manuale. Il replay separa tutti gli
+incontri nella stessa finestra, verifica che il database resti intatto fino a
+“Salva ed esci”, ricompone gli abbinamenti delle fixture e salva una sola volta.
+Il workaround delle conferme aperte in schede separate è stato eliminato.
 
 ## Isolamento e ripristino durante lo sviluppo
 
