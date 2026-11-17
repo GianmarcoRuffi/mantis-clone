@@ -4,7 +4,7 @@ import { isValidManualPairingDraft, manualPairingFingerprint, parseManualPairing
 
 const matches = [
   { id: 'm1', roundNumber: 1, tableNumber: 2, player1Id: 'a', player2Id: 'b', isBye: false, isManual: false,
-    result: 'P1_WIN', gamesWon1: 2, gamesWon2: 0 },
+    result: 'P1_WIN', gamesWon1: 1, gamesWon2: 0 },
   { id: 'm2', roundNumber: 1, tableNumber: 5, player1Id: 'c', player2Id: 'd', isBye: false, isManual: false,
     result: 'PENDING', gamesWon1: 0, gamesWon2: 0 },
 ]
@@ -29,7 +29,7 @@ test('manual drafts preserve intact pairings and allow complete rematches or res
     { tableNumber: null, player1Id: 'b', player2Id: null, isBye: false },
     { tableNumber: null, player1Id: 'd', player2Id: null, isBye: false },
   ], matches), true)
-  const technical = { ...matches[0], player2Id: null, tableNumber: null, result: 'P2_WIN', gamesWon1: 0, gamesWon2: 2 }
+  const technical = { ...matches[0], player2Id: null, tableNumber: null, result: 'P2_WIN', gamesWon1: 0, gamesWon2: 1 }
   assert.equal(isValidManualPairingDraft([{ id: technical.id, tableNumber: null, player1Id: 'a', player2Id: null, isBye: false }], [technical]), true)
 })
 

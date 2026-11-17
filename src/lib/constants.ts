@@ -7,7 +7,7 @@ export const MATCH_RESULT = {
 }
 
 export const MATCH_POINTS = {
-  WIN: 3,
+  WIN: 1,
   DRAW: 1,
   LOSS: 0,
 }

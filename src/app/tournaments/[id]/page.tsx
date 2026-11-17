@@ -254,6 +254,7 @@ export default async function TournamentDetailPage({
     'round-stale':
       'Il round è stato modificato in un’altra finestra. Controlla la situazione aggiornata.',
     'round-advanced': 'Abbinamenti del nuovo round generati.',
+    'round-repaired': 'Abbinamenti generati: è stato necessario ripetere un avversario o un BYE. Controlla i tavoli.',
     'tournament-closed': 'Torneo chiuso correttamente.',
   }
   const statusText =
@@ -355,7 +356,7 @@ export default async function TournamentDetailPage({
           key={randomUUID()}
           message={statusText}
           tone={[
-            'round-incomplete', 'round-stale', 'manual-pairing-stale',
+            'round-incomplete', 'round-stale', 'round-repaired', 'manual-pairing-stale',
             'manual-pairing-invalid', 'player-already-enrolled', 'manual-pairing-cancelled',
           ].includes(searchParams?.status ?? '') ? 'warning' : 'success'}
         />

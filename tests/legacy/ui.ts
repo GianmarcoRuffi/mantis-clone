@@ -86,7 +86,7 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
       const winner = m.result === 'P1_WIN' ? aliases.get(m.player1Id!) :
         m.result === 'P2_WIN' ? aliases.get(m.player2Id!) : m.result
       if (winner !== match.winnerId) diff(match.player1Id, 'winnerId', match.winnerId, winner)
-      const score = match.winnerId === match.player1Id ? [2, 0] : [0, 2]
+      const score = match.winnerId === match.player1Id ? [1, 0] : [0, 1]
       if (m.gamesWon1 !== score[0] || m.gamesWon2 !== score[1])
         diff(match.player1Id, 'cloneGameScore', score, [m.gamesWon1, m.gamesWon2])
     }

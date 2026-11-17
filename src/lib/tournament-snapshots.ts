@@ -1,7 +1,8 @@
 import { prisma } from './db'
+import { alignLegacyRules } from './legacy-rules-migration'
 import type { Prisma } from '@prisma/client'
 
-type TournamentSnapshotPayload = {
+export type TournamentSnapshotPayload = {
   tournament: {
     currentRound: number
     progress: string
@@ -48,7 +49,7 @@ type TournamentSnapshotPayload = {
 }
 
 function parseSnapshotPayload(data: string): TournamentSnapshotPayload {
-  return JSON.parse(data) as TournamentSnapshotPayload
+  return alignLegacyRules(JSON.parse(data) as TournamentSnapshotPayload)
 }
 
 export async function createTournamentSnapshot(

@@ -1,5 +1,11 @@
 # Esito del confronto — 16 novembre 2026
 
+Aggiornamento 17 novembre: dopo l’allineamento delle regole, il replay completo
+termina con **118 PASS, 0 FAIL, 77 BLOCKED** (export Windows mancanti).
+Il confronto diretto con i metodi C# estratti e le correzioni sono documentati nel
+[rapporto di allineamento](../../../docs/LEGACY-DECOMPILATION.md).
+Le sezioni seguenti conservano la cronologia delle verifiche del 16 novembre.
+
 **La coincidenza con il legacy non è ancora certificabile:** mancano gli export
 XML/HTML delle classifiche originali. Le fixture contengono incontri autentici;
 nessuna classifica attesa è stata ricavata dal clone.

@@ -105,14 +105,14 @@ export function loadReference(f: Fixture): Reference | null {
   return reference
 }
 
-// Legacy 1/0 represents a match outcome. The UI currently writes 2/0 game scores.
+// Legacy and web both store match outcomes as 1/0.
 // We preserve the raw rows and never import MatchPts into the app's matchPoints.
 export function calculationMatches(f: Fixture, throughRound: number) {
   return f.rounds.filter(r => r.number <= throughRound).flatMap(r => r.matches.map(m => ({
     player1Id: m.player1Id, player2Id: m.player2Id, roundNumber: r.number,
     isBye: m.isBye, result: m.winnerId === m.player1Id ? 'P1_WIN' : 'P2_WIN',
-    gamesWon1: m.winnerId === m.player1Id ? 2 : 0,
-    gamesWon2: m.winnerId === m.player2Id ? 2 : 0,
+    gamesWon1: m.winnerId === m.player1Id ? 1 : 0,
+    gamesWon2: m.winnerId === m.player2Id ? 1 : 0,
   })))
 }
 

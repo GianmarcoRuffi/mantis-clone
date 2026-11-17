@@ -86,9 +86,16 @@ riprovare. I comandi di ripristino sono raccolti in **Altre azioni**.
 - **T2:** somma dei T1 degli avversari incontrati.
 - **T3:** somma dei quadrati dei numeri dei turni persi. Per esempio, sconfitte ai turni 2 e 5 danno `2² + 5² = 29`.
 
-I valori si calcolano sui risultati disponibili fino al turno considerato. Per verificare le formule: `npm run test:standings`.
+Vittoria e BYE valgono 1 punto (risultato 1–0 / 0–1). Punti e spareggi includono soltanto i turni completi fino a quello considerato. Per verificare le formule: `npm run test:standings`.
 
 ## Confronto con i tornei legacy
+
+È disponibile anche una [verifica mediante decompilazione](docs/LEGACY-DECOMPILATION.md)
+del programma .NET originale. Punti, spareggi, sorteggio Swiss, scambi e storico
+BYE sono stati allineati ai metodi estratti; la Top 8 usa l’ordine originale dei
+tavoli. Verifiche: `npm run test:rules` e `npm run test:legacy:decompiled`.
+Il rapporto documenta due correzioni intenzionali nel fallback legacy e
+i limiti della parità. La prova resta distinta dal replay completo su Windows.
 
 Sono disponibili fixture anonime dei tornei storici 132 (10 giocatori, 4 turni) e
 134 (7 giocatori, 3 turni, bye), con suite di confronto e replay dell'interfaccia:
@@ -111,23 +118,25 @@ La directory `Mantis` contiene il programma Windows e il database Access origina
 
 Prima di usare il clone in un torneo reale, considera questi punti ancora da specificare o correggere:
 
-- i criteri Swiss possono produrre ripetizioni anche quando esiste un abbinamento alternativo; non viene tracciata l’assegnazione dei bye;
 - è disponibile l’eliminazione singola nell’interfaccia, ma gli abbinamenti applicano ancora il sistema Swiss;
-- i risultati si inseriscono come vittoria 2–0 o sconfitta 0–2, senza punteggi parziali o pareggi;
+- i risultati si inseriscono come vittoria 1–0 o sconfitta 0–1, senza punteggi parziali o pareggi;
 - l’eliminazione di un giocatore rimuove dati collegati ai tornei conclusi e ne altera lo storico;
 - il seed rimuove i dati prima di completare e validare l’importazione;
 - i checkpoint manuali e il ripristino del torneo hanno comportamenti da verificare;
 - alcune operazioni validano lo stato prima di aprire la transazione, con un possibile problema in caso di richieste simultanee;
-- ricerca ed elenchi caricano tutti i giocatori; la dashboard può mostrare contatori non aggiornati dopo una modifica.
 
-L’implementazione delle regole di torneo e l’aggiornamento delle dipendenze sono fuori da questa preparazione. Il progetto usa Next.js 14, una versione non più supportata; prima di esporre l’applicazione in rete occorre pianificare un aggiornamento. La verifica dell’audit npm ha inoltre segnalato vulnerabilità nelle dipendenze, incluso un avviso DoS per applicazioni con Server Actions: il numero totale dell’audit non implica che ogni problema sia raggiungibile in questo progetto.
+L’allineamento descritto sopra copre lo Swiss individuale; gli altri formati e l’aggiornamento delle dipendenze restano separati. Il progetto usa Next.js 14, una versione non più supportata; prima di esporre l’applicazione in rete occorre pianificare un aggiornamento. La verifica dell’audit npm ha inoltre segnalato vulnerabilità nelle dipendenze, incluso un avviso DoS per applicazioni con Server Actions: il numero totale dell’audit non implica che ogni problema sia raggiungibile in questo progetto.
 
 ## Turni automatici e Top 8
 
 I nuovi tornei Swiss propongono il numero automatico di turni in base agli iscritti;
 prima dell'avvio è possibile scegliere un conteggio personalizzato nella scheda
 Iscritti. Il conteggio si fissa al primo turno e non cambia con i Drop.
-I tavoli automatici seguono la classifica precedente, con il BYE in fondo.
+Gli abbinamenti automatici sorteggiano per fasce di punti, poi tentano scambi e
+ricerca ricorsiva secondo il Mantis originale. Il BYE viene assegnato per ultimo.
+Per convertire un database precedente con backup automatico:
+`npm run db:align:legacy -- --database prisma/dev.db` (usare `prisma/test.db` per
+la copia di prova). Incontri e vincitori già salvati vengono conservati.
 
 I risultati storici richiedono **Sblocca modifica**; cambiando turno o ricaricando
 la pagina il lucchetto si richiude. Dopo l'ultimo turno completo, **Classifica

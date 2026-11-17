@@ -10,7 +10,7 @@ function win(winner: string, loser: string, roundNumber: number) {
     player2Id: loser,
     roundNumber,
     result: MATCH_RESULT.P1_WIN,
-    gamesWon1: 2,
+    gamesWon1: 1,
     gamesWon2: 0,
     isBye: false,
   }
@@ -80,11 +80,39 @@ test('una correzione storica aggiorna punti e spareggi senza cambiare gli incont
   const matches = [win('A', 'B', 1), win('C', 'D', 1), win('A', 'C', 2), win('B', 'D', 2)]
   const later = JSON.stringify(matches.slice(2))
   const before = calculateStandings(['A', 'B', 'C', 'D'], matches)
-  matches[0] = { ...matches[0], result: MATCH_RESULT.P2_WIN, gamesWon1: 0, gamesWon2: 2 }
+  matches[0] = { ...matches[0], result: MATCH_RESULT.P2_WIN, gamesWon1: 0, gamesWon2: 1 }
   const after = calculateStandings(['A', 'B', 'C', 'D'], matches)
-  assert.equal(after.find(p => p.playerId === 'A')!.matchPoints, 3)
-  assert.equal(after.find(p => p.playerId === 'B')!.matchPoints, 6)
+  assert.equal(after.find(p => p.playerId === 'A')!.matchPoints, 1)
+  assert.equal(after.find(p => p.playerId === 'B')!.matchPoints, 2)
   assert.notDeepEqual(after, before)
   assert.equal(JSON.stringify(matches.slice(2)), later)
   assert.equal(after.find(p => p.playerId === 'A')!.tiebreaker3, 1)
+})
+
+test('punti uguali ai GamesWon originali, incluso BYE nello storico', () => {
+  const [standing] = calculateStandings(['A'], [{ ...win('A', 'B', 1), player2Id: null, isBye: true }])
+  assert.equal(standing.matchPoints, 1)
+  assert.equal(standing.gamesWon, 1)
+  assert.deepEqual(standing.history, ['BYE'])
+  assert.equal(standing.tiebreaker1, 0)
+  // A legacy calculation sums the stored GamesWon, also for nonstandard inputs.
+  assert.equal(calculateStandings(['A', 'B'], [{ ...win('A', 'B', 1), gamesWon1: 4 }])[0].matchPoints, 4)
+})
+
+test('il turno attivo incompleto esclude anche risultati già inseriti e BYE', () => {
+  const history = [win('A', 'B', 1), win('C', 'D', 1)]
+  const standings = calculateStandings(['A','B','C','D','E'], [
+    ...history, win('B','C',2),
+    { ...win('D','A',2), result: MATCH_RESULT.PENDING, gamesWon1: 0 },
+    { ...win('E','A',2), player2Id: null, isBye: true },
+  ])
+  assert.deepEqual(standings, calculateStandings(['A','B','C','D','E'], history))
+})
+
+test('sconfitta tecnica: zero punti, T3 e nessun avversario reale', () => {
+  const standing = calculateStandings(['A'], [{ ...win('A','B',3), player2Id: null, gamesWon1: 0, gamesWon2: 1, result: MATCH_RESULT.P2_WIN }])[0]
+  assert.equal(standing.matchPoints, 0)
+  assert.equal(standing.tiebreaker3, 9)
+  assert.equal(standing.tiebreaker1, 0)
+  assert.deepEqual(standing.history, [])
 })

@@ -81,8 +81,8 @@ async function main() {
             roundNumber: round,
             tableNumber: index + 1,
             result,
-            gamesWon1: result === MATCH_RESULT.P1_WIN ? 2 : pending ? 0 : 1,
-            gamesWon2: result === MATCH_RESULT.P2_WIN ? 2 : pending ? 0 : 1,
+            gamesWon1: result === MATCH_RESULT.P1_WIN || result === MATCH_RESULT.DRAW ? 1 : 0,
+            gamesWon2: result === MATCH_RESULT.P2_WIN || result === MATCH_RESULT.DRAW ? 1 : 0,
           }
         }) })
         await tx.tournament.update({ where: { id: scenario.id }, data: { currentRound: round } })
