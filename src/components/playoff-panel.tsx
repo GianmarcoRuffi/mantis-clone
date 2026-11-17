@@ -10,7 +10,7 @@ export function PlayoffPanel({ tournament: t }: { tournament: Tournament }) {
   if (!stage && !t.swissFinalized) return null
   return <section className="space-y-2 rounded border p-3">
     {t.swissFinalized && <p className="font-semibold">Classifica finale Swiss confermata</p>}
-    {!stage && t.swissFinalized && t.roundCount >= 5 && active && <form action={generateTop8.bind(null,t.id)}><button disabled={t.enrollments.filter(e => !e.dropped).length < 8} className="rounded bg-indigo-600 p-2 text-white disabled:opacity-40">Genera abbinamenti Top 8</button></form>}
+    {!stage && t.swissFinalized && t.roundCount >= 5 && active && <form action={generateTop8.bind(null,t.id)}><button disabled={t.enrollments.filter(e => !e.dropped).length < 8} className="rounded bg-mantis-700 p-2 text-white disabled:opacity-40">Genera abbinamenti Top 8</button></form>}
     {stage > 0 && <>
       <h2 className="text-xl font-bold">Top 8</h2>
       {final?.winnerId && <p className="rounded bg-green-100 p-3 font-bold">Campione: {name(final.winnerId)}</p>}

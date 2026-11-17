@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useFormStatus } from 'react-dom'
 import { ScrollRegion } from './scroll-region'
+import { pairingDisplayRows, type PairingMatch } from '@/lib/pairing-display'
 import {
   advanceRound,
   finalizeSwiss,
@@ -14,15 +15,8 @@ import {
   restorePlayer,
 } from '@/lib/actions'
 
-type Match = {
-  id: string
-  tableNumber: number | null
-  player1Id: string | null
-  player2Id: string | null
-  isBye: boolean
-  result: string
-}
-type Player = { id: string; name: string; dropped: boolean }
+type Match = PairingMatch
+type Player = { id: string; name: string; firstName: string; lastName: string; dropped: boolean }
 type Draft = {
   id?: string
   tableNumber: number | null
@@ -126,7 +120,7 @@ export function TournamentWorkspace({
   )
   const [tableInput, setTableInput] = useState<string | null>(null)
   const [missing, setMissing] = useState(false)
-  const [sort, setSort] = useState('table')
+  const [sort, setSort] = useState<'table' | 'name'>('table')
   const [manual, setManual] = useState(false)
   const name = (pid: string | null) =>
     players.find((p) => p.id === pid)?.name ?? '—'
@@ -138,15 +132,7 @@ export function TournamentWorkspace({
       : (matches.find((m) => m.id === selectedId) ??
         matches.find((m) => m.player2Id || m.isBye))
   const isStandings = initialView === 'standings'
-  const visible = matches
-    .filter(
-      (m) => (m.player2Id || m.isBye) && (!missing || m.result === 'PENDING'),
-    )
-    .sort((a, b) =>
-      sort === 'name'
-        ? name(a.player1Id).localeCompare(name(b.player1Id))
-        : (a.tableNumber ?? 99999) - (b.tableNumber ?? 99999),
-    )
+  const visible = pairingDisplayRows(matches, players, sort, missing)
   const href = (round: number, view = initialView) =>
     `/tournaments/${id}?round=${round}&view=${view}`
   return (
@@ -202,7 +188,7 @@ export function TournamentWorkspace({
                   <thead className="border-b bg-slate-50">
                     <tr>
                       {['#', 'Nome', 'Pts', 'T1', 'T2', 'T3'].map((h) => (
-                        <th className="px-3 py-1.5" key={h}>
+                        <th className="px-3 py-1" key={h}>
                           {h}
                         </th>
                       ))}
@@ -210,15 +196,15 @@ export function TournamentWorkspace({
                   </thead>
                   <tbody>
                     {standings.map((s, i) => (
-                      <tr key={i} className="border-b">
-                        <td className="px-3 py-1.5">{s.rank ?? i + 1}</td>
-                        <td className="px-3 py-1.5">
+                      <tr key={i} className="border-b border-slate-300">
+                        <td className="px-3 py-1">{s.rank ?? i + 1}</td>
+                        <td className="px-3 py-1">
                           {s.player.lastName} {s.player.firstName}
                         </td>
-                        <td className="px-3 py-1.5 font-bold">{s.matchPoints}</td>
+                        <td className="px-3 py-1 font-bold">{s.matchPoints}</td>
                         {[s.tiebreaker1, s.tiebreaker2, s.tiebreaker3].map(
                           (n, j) => (
-                            <td className="px-3 py-1.5" key={j}>
+                            <td className="px-3 py-1" key={j}>
                               {n > 0 ? `+${n}` : n}
                             </td>
                           ),
@@ -243,7 +229,7 @@ export function TournamentWorkspace({
                     <tr>
                       {['Tavolo', 'Giocatore', 'Avversario', 'Risultato'].map(
                         (h) => (
-                          <th key={h} className="px-3 py-1.5">
+                          <th key={h} className="px-3 py-1">
                             {h}
                           </th>
                         ),
@@ -251,20 +237,20 @@ export function TournamentWorkspace({
                     </tr>
                   </thead>
                   <tbody>
-                    {visible.map((m) => (
+                    {visible.map(({ key, match: m, playerId, opponentId, winnerId }) => (
                       <tr
-                        key={m.id}
+                        key={key}
                         onClick={() => {
                           setTableInput(null)
                           setSelectedId(m.id)
                         }}
-                        className={`cursor-pointer border-b ${selected?.id === m.id ? 'bg-indigo-50' : 'hover:bg-slate-50'}`}
+                        className={`cursor-pointer border-b border-slate-300 ${selected?.id === m.id ? 'bg-mantis-50' : 'hover:bg-slate-50'}`}
                       >
-                        <td className="px-3 py-1.5">
+                        <td className="px-3 py-1">
                           <button
-                            aria-label={`Seleziona tavolo ${m.tableNumber ?? 'senza numero'}`}
+                            aria-label={`Seleziona tavolo ${m.tableNumber ?? 'senza numero'}${sort === 'name' ? ` · ${name(playerId)}` : ''}`}
                             aria-pressed={selected?.id === m.id}
-                            className="min-w-8 rounded border px-2 py-0.5 font-semibold"
+                            className="min-w-8 rounded border px-2 py-0 font-semibold"
                             onClick={() => {
                               setTableInput(null)
                               setSelectedId(m.id)
@@ -273,17 +259,17 @@ export function TournamentWorkspace({
                             {m.tableNumber ?? '—'}
                           </button>
                         </td>
-                        <td className={`px-3 py-1.5 ${m.result === "P1_WIN" ? "bg-green-100" : ""}`}>
-                          {players.find((p) => p.id === m.player1Id)
+                        <td className={`px-3 py-1 ${winnerId && winnerId === playerId ? "bg-green-100" : ""}`}>
+                          {players.find((p) => p.id === playerId)
                             ?.dropped && <svg role="img" aria-label="Drop" viewBox="0 0 16 16" className="mr-1 inline-block h-4 w-4"><path d="M3 3L13 13M13 3L3 13" stroke="black" strokeWidth="5" strokeLinecap="round" /><path d="M3 3L13 13M13 3L3 13" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" /></svg>}
-                          {name(m.player1Id)}
+                          {name(playerId)}
                         </td>
-                        <td className={`px-3 py-1.5 ${m.result === "P2_WIN" ? "bg-green-100" : ""}`}>
-                          {players.find((p) => p.id === m.player2Id)
+                        <td className={`px-3 py-1 ${winnerId && winnerId === opponentId ? "bg-green-100" : ""}`}>
+                          {players.find((p) => p.id === opponentId)
                             ?.dropped && <svg role="img" aria-label="Drop" viewBox="0 0 16 16" className="mr-1 inline-block h-4 w-4"><path d="M3 3L13 13M13 3L3 13" stroke="black" strokeWidth="5" strokeLinecap="round" /><path d="M3 3L13 13M13 3L3 13" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" /></svg>}
-                          {m.isBye ? '- BYE -' : name(m.player2Id)}
+                          {m.isBye ? '- BYE -' : name(opponentId)}
                         </td>
-                        <td className="px-3 py-1.5">
+                        <td className="px-3 py-1">
                           {m.isBye
                             ? 'BYE'
                             : m.result === 'P1_WIN'
@@ -638,7 +624,7 @@ function ManualPairing({
                     setDraft(draft.filter((_, j) => j !== i))
                     setSelected(null)
                   }}
-                  className={`block w-full border-b p-3 text-left text-sm ${selected === i ? 'bg-indigo-100' : 'hover:bg-slate-50'}`}
+                  className={`block w-full border-b p-3 text-left text-sm ${selected === i ? 'bg-mantis-100' : 'hover:bg-slate-50'}`}
                 >
                   {m.tableNumber ?? '—'} · {name(m.player1Id)} —{' '}
                   {m.isBye ? 'BYE' : m.player2Id ? name(m.player2Id) : '—'}

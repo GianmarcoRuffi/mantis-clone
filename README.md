@@ -1,6 +1,6 @@
-# Mantis Clone
+# Mantis 2.0
 
-Mantis Clone è l’applicazione web locale, basata su Next.js e SQLite, con Prisma per il database.
+Mantis 2.0 è l’applicazione web locale, basata su Next.js e SQLite, con Prisma per il database.
 
 ## Preparazione su Ubuntu
 

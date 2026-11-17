@@ -44,7 +44,7 @@ export default async function PlayersPage({
         <h1 className="text-3xl font-bold">Giocatori</h1>
         <Link
           href="/players/new"
-          className="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700"
+          className="bg-mantis-700 text-white px-4 py-2 rounded hover:bg-mantis-800"
         >
           Aggiungi Giocatore
         </Link>
@@ -74,14 +74,14 @@ export default async function PlayersPage({
             name="q"
             defaultValue={query}
             placeholder="Nome, cognome o UDE ID"
-            className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+            className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-mantis-500 focus:ring-mantis-500"
           />
         </div>
         <datalist id="player-suggestions">{allPlayers.map(p => <option key={p.id} value={`${p.lastName} ${p.firstName}`} label={p.udeId ?? undefined} />)}</datalist>
         <div className="flex gap-2">
           <button
             type="submit"
-            className="rounded bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700"
+            className="rounded bg-mantis-700 px-4 py-2 text-white hover:bg-mantis-800"
           >
             Cerca
           </button>
@@ -124,7 +124,7 @@ export default async function PlayersPage({
                   <div className="flex items-center justify-end gap-3">
                     <Link
                       href={`/players/${p.id}/edit`}
-                      className="font-medium text-indigo-600 hover:text-indigo-900"
+                      className="font-medium text-mantis-700 hover:text-mantis-900"
                     >
                       Modifica
                     </Link>

@@ -14,9 +14,9 @@ export default async function Home() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white p-6 rounded-lg shadow border border-gray-200">
           <h2 className="text-xl font-semibold mb-2">Giocatori</h2>
-          <p className="text-4xl font-bold text-indigo-600">{playerCount}</p>
+          <p className="text-4xl font-bold text-mantis-700">{playerCount}</p>
           <div className="mt-4">
-            <Link href="/players" className="text-indigo-600 hover:underline">
+            <Link href="/players" className="text-mantis-700 hover:underline">
               Visualizza tutti →
             </Link>
           </div>
@@ -24,9 +24,9 @@ export default async function Home() {
 
         <div className="bg-white p-6 rounded-lg shadow border border-gray-200">
           <h2 className="text-xl font-semibold mb-2">Tornei</h2>
-          <p className="text-4xl font-bold text-indigo-600">{tournamentCount}</p>
+          <p className="text-4xl font-bold text-mantis-700">{tournamentCount}</p>
           <div className="mt-4">
-            <Link href="/tournaments" className="text-indigo-600 hover:underline">
+            <Link href="/tournaments" className="text-mantis-700 hover:underline">
               Visualizza tutti →
             </Link>
           </div>
@@ -38,7 +38,7 @@ export default async function Home() {
         <div className="flex gap-4">
           <Link
             href="/tournaments/new"
-            className="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700"
+            className="bg-mantis-700 text-white px-4 py-2 rounded hover:bg-mantis-800"
           >
             Nuovo Torneo
           </Link>

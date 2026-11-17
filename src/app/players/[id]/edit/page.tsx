@@ -31,7 +31,7 @@ export default async function EditPlayerPage({
             name="firstName"
             required
             defaultValue={player.firstName}
-            className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+            className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-mantis-500 focus:ring-mantis-500"
           />
         </div>
 
@@ -42,7 +42,7 @@ export default async function EditPlayerPage({
             name="lastName"
             required
             defaultValue={player.lastName}
-            className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+            className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-mantis-500 focus:ring-mantis-500"
           />
         </div>
 
@@ -52,14 +52,14 @@ export default async function EditPlayerPage({
             type="text"
             name="udeId"
             defaultValue={player.udeId ?? ''}
-            className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+            className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-mantis-500 focus:ring-mantis-500"
           />
         </div>
 
         <div className="flex gap-4 pt-4">
           <button
             type="submit"
-            className="rounded bg-indigo-600 px-6 py-2 font-medium text-white hover:bg-indigo-700"
+            className="rounded bg-mantis-700 px-6 py-2 font-medium text-white hover:bg-mantis-800"
           >
             Modifica
           </button>

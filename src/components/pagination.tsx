@@ -16,7 +16,7 @@ export function Pagination({ page, pageCount, total, pathname, query, label }: {
     params.set('page', String(target))
     return `${pathname}?${params}`
   }
-  const buttonClass = 'rounded border px-3 py-2 text-sm hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600'
+  const buttonClass = 'rounded border px-3 py-2 text-sm hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-mantis-600'
   return (
     <nav aria-label={`Paginazione ${label}`} className="flex flex-wrap items-center justify-between gap-3 text-sm">
       <p className="text-slate-600">

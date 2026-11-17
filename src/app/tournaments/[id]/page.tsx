@@ -64,7 +64,7 @@ function tournamentStatusMessage(status?: string) {
       }
     case 'manual-pairing-split':
       return {
-        className: 'border-indigo-200 bg-indigo-50 text-indigo-800',
+        className: 'border-mantis-200 bg-mantis-50 text-mantis-800',
         text: "Pool manuale aperto. Completa l'abbinamento dal popup.",
       }
     case 'manual-pairing-created':
@@ -325,20 +325,20 @@ export default async function TournamentDetailPage({
       <nav aria-label="Schede torneo" className="flex flex-wrap items-center gap-x-1 gap-y-2 border-b pb-2">
         <Link
           aria-current={playersTab ? 'page' : undefined}
-          className={`px-3 py-2 text-sm font-semibold ${playersTab ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-600'}`}
+          className={`px-3 py-2 text-sm font-semibold ${playersTab ? 'border-b-2 border-mantis-600 text-mantis-700' : 'text-slate-600'}`}
           href={`${baseHref}&tab=players`}
         >
           Iscritti ({t.enrollments.length})
         </Link>
         <Link
           aria-current={!playersTab && !isStandings ? 'page' : undefined}
-          className={`px-3 py-2 text-sm font-semibold ${!playersTab && !isStandings ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-600'}`}
+          className={`px-3 py-2 text-sm font-semibold ${!playersTab && !isStandings ? 'border-b-2 border-mantis-600 text-mantis-700' : 'text-slate-600'}`}
           href={baseHref}
         >
           Torneo
         </Link>
         <Link
-          className={`rounded border px-3 py-1.5 text-sm font-medium ${isStandings ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
+          className={`rounded border px-3 py-1.5 text-sm font-medium ${isStandings ? 'border-mantis-300 bg-mantis-50 text-mantis-700' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
           href={`${baseHref}&view=${isStandings ? 'pairings' : 'standings'}`}
         >
           {isStandings ? 'Mostra abbinamenti' : 'Mostra classifica'}
@@ -388,7 +388,7 @@ export default async function TournamentDetailPage({
                 <PlayerPicker players={availablePlayers} />
                 <button
                   disabled={availablePlayers.length === 0}
-                  className="rounded bg-indigo-600 px-3 py-2 text-sm text-white disabled:cursor-not-allowed disabled:bg-indigo-300"
+                  className="rounded bg-mantis-700 px-3 py-2 text-sm text-white disabled:cursor-not-allowed disabled:bg-mantis-300"
                 >
                   Iscrivi
                 </button>
@@ -519,6 +519,8 @@ export default async function TournamentDetailPage({
           matches={selectedRoundMatches}
           players={t.enrollments.map((e) => ({
             id: e.playerId,
+            firstName: e.player.firstName,
+            lastName: e.player.lastName,
             name: `${e.player.lastName} ${e.player.firstName}`,
             dropped: e.dropped,
           }))}

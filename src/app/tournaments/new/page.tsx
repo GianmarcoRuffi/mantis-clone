@@ -13,7 +13,7 @@ export default function NewTournamentPage() {
             type="text"
             name="name"
             required
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-mantis-500 focus:ring-mantis-500 sm:text-sm p-2 border"
           />
         </div>
 
@@ -22,7 +22,7 @@ export default function NewTournamentPage() {
             <label className="block text-sm font-medium text-gray-700">Gioco</label>
             <select
               name="gameId"
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-mantis-500 focus:ring-mantis-500 sm:text-sm p-2 border"
             >
               {GAMES.map(g => (
                 <option key={g.id} value={g.id}>{g.name}</option>
@@ -37,7 +37,7 @@ export default function NewTournamentPage() {
               name="roundCount"
               defaultValue={4}
               min={1}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-mantis-500 focus:ring-mantis-500 sm:text-sm p-2 border"
             />
           </div>
         </div>
@@ -47,7 +47,7 @@ export default function NewTournamentPage() {
             <label className="block text-sm font-medium text-gray-700">Tipo</label>
             <select
               name="type"
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-mantis-500 focus:ring-mantis-500 sm:text-sm p-2 border"
             >
               <option value={TOURN_TYPE.SWISS}>Svizzera</option>
               <option value={TOURN_TYPE.SINGLE_ELIM}>Eliminazione Singola</option>
@@ -57,7 +57,7 @@ export default function NewTournamentPage() {
             <label className="block text-sm font-medium text-gray-700">Formato</label>
             <select
               name="format"
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-mantis-500 focus:ring-mantis-500 sm:text-sm p-2 border"
             >
               <option value={TOURN_FORMAT.CONSTRUCTED}>Costruito</option>
               <option value={TOURN_FORMAT.SEALED}>Sealed Deck</option>
@@ -69,7 +69,7 @@ export default function NewTournamentPage() {
         <div className="pt-4 flex gap-4">
           <button
             type="submit"
-            className="bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700 font-medium"
+            className="bg-mantis-700 text-white px-6 py-2 rounded hover:bg-mantis-800 font-medium"
           >
             Crea
           </button>

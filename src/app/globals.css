@@ -27,3 +27,8 @@ body {
 main:has(> .tournament-detail) {
   padding: 1rem;
 }
+
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: #3e8334;
+}

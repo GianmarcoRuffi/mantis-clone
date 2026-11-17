@@ -38,7 +38,7 @@ export function ScrollRegion({ children, label, className = '', bottomSpace = 32
   }, [bottomSpace])
 
   return <div ref={ref} role="region" aria-label={label} tabIndex={0}
-    className={`scroll-region min-w-0 max-w-full overflow-auto rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 ${className}`}
+    className={`scroll-region min-w-0 max-w-full overflow-auto rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-mantis-600 ${className}`}
     style={{ maxHeight: 'max(160px, calc(100dvh - 20rem))' }}>
     {children}
   </div>

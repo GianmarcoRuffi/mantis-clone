@@ -27,7 +27,7 @@ export default async function TournamentsPage({
         <h1 className="text-3xl font-bold">Tornei</h1>
         <Link
           href="/tournaments/new"
-          className="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700"
+          className="bg-mantis-700 text-white px-4 py-2 rounded hover:bg-mantis-800"
         >
           Crea Torneo
         </Link>
@@ -83,7 +83,7 @@ export default async function TournamentsPage({
                   <div className="flex items-center justify-end gap-3">
                     <Link
                       href={`/tournaments/${t.id}`}
-                      className="font-medium text-indigo-600 hover:text-indigo-900"
+                      className="font-medium text-mantis-700 hover:text-mantis-900"
                     >
                       Gestisci
                     </Link>

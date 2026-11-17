@@ -12,7 +12,7 @@ export default function NewPlayerPage() {
             type="text"
             name="firstName"
             required
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-mantis-500 focus:ring-mantis-500 sm:text-sm p-2 border"
           />
         </div>
 
@@ -22,7 +22,7 @@ export default function NewPlayerPage() {
             type="text"
             name="lastName"
             required
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-mantis-500 focus:ring-mantis-500 sm:text-sm p-2 border"
           />
         </div>
 
@@ -31,14 +31,14 @@ export default function NewPlayerPage() {
           <input
             type="text"
             name="udeId"
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-mantis-500 focus:ring-mantis-500 sm:text-sm p-2 border"
           />
         </div>
 
         <div className="pt-4 flex gap-4">
           <button
             type="submit"
-            className="bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700 font-medium"
+            className="bg-mantis-700 text-white px-6 py-2 rounded hover:bg-mantis-800 font-medium"
           >
             Salva
           </button>
