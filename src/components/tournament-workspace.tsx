@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useFormStatus } from 'react-dom'
+import { ScrollRegion } from './scroll-region'
 import {
   advanceRound,
   finalizeSwiss,
@@ -48,7 +49,7 @@ export function ActionButton({
   return (
     <button
       disabled={disabled || pending}
-      className="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+      className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
     >
       {pending ? 'Salvataggio…' : children}
     </button>
@@ -96,7 +97,7 @@ export function TournamentWorkspace({
   baseline,
   initialView,
   extraActions,
-  footerActions,
+  tournamentActions,
 }: {
   id: string
   currentRound: number
@@ -114,7 +115,7 @@ export function TournamentWorkspace({
   baseline: string
   initialView: string
   extraActions: React.ReactNode
-  footerActions: React.ReactNode
+  tournamentActions: React.ReactNode
 }) {
   const router = useRouter()
   const [historyUnlocked, setHistoryUnlocked] = useState(false)
@@ -150,12 +151,12 @@ export function TournamentWorkspace({
     `/tournaments/${id}?round=${round}&view=${view}`
   return (
     <>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_350px]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
         <section
           className="min-w-0"
           aria-label={isStandings ? 'Classifica' : 'Abbinamenti'}
         >
-          <div className="mb-3 flex flex-wrap items-center gap-4 text-sm">
+          <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <label>
               <input
                 type="radio"
@@ -186,22 +187,22 @@ export function TournamentWorkspace({
               Solo risultati mancanti
             </label>
           </div>
-          <div className="overflow-x-auto rounded border bg-white">
+          <ScrollRegion label={isStandings ? 'Classifica' : 'Abbinamenti'} bottomSpace={32} className="rounded border bg-white">
             {isStandings ? (
               <>
-                <p className="border-b bg-slate-50 p-3 text-sm">
+                <p className="border-b bg-slate-50 px-3 py-2 text-sm">
                   {standingsRound
                     ? `Situazione dopo il round ${standingsRound}`
                     : 'Nessun round completo.'}
                 </p>
                 <table
                   aria-label="Classifica"
-                  className="w-full text-left text-sm"
+                  className="w-full min-w-[28rem] text-left text-sm"
                 >
                   <thead className="border-b bg-slate-50">
                     <tr>
                       {['#', 'Nome', 'Pts', 'T1', 'T2', 'T3'].map((h) => (
-                        <th className="p-3" key={h}>
+                        <th className="px-3 py-1.5" key={h}>
                           {h}
                         </th>
                       ))}
@@ -210,14 +211,14 @@ export function TournamentWorkspace({
                   <tbody>
                     {standings.map((s, i) => (
                       <tr key={i} className="border-b">
-                        <td className="p-3">{s.rank ?? i + 1}</td>
-                        <td className="p-3">
+                        <td className="px-3 py-1.5">{s.rank ?? i + 1}</td>
+                        <td className="px-3 py-1.5">
                           {s.player.lastName} {s.player.firstName}
                         </td>
-                        <td className="p-3 font-bold">{s.matchPoints}</td>
+                        <td className="px-3 py-1.5 font-bold">{s.matchPoints}</td>
                         {[s.tiebreaker1, s.tiebreaker2, s.tiebreaker3].map(
                           (n, j) => (
-                            <td className="p-3" key={j}>
+                            <td className="px-3 py-1.5" key={j}>
                               {n > 0 ? `+${n}` : n}
                             </td>
                           ),
@@ -227,7 +228,7 @@ export function TournamentWorkspace({
                   </tbody>
                 </table>
                 {!standings.length && (
-                  <p className="p-8 text-center text-slate-600">
+                  <p className="p-5 text-center text-slate-600">
                     Nessuna classifica disponibile.
                   </p>
                 )}
@@ -236,13 +237,13 @@ export function TournamentWorkspace({
               <>
                 <table
                   aria-label="Abbinamenti"
-                  className="w-full text-left text-sm"
+                  className="w-full min-w-[36rem] text-left text-sm"
                 >
                   <thead className="border-b bg-slate-50">
                     <tr>
                       {['Tavolo', 'Giocatore', 'Avversario', 'Risultato'].map(
                         (h) => (
-                          <th key={h} className="p-3">
+                          <th key={h} className="px-3 py-1.5">
                             {h}
                           </th>
                         ),
@@ -259,11 +260,11 @@ export function TournamentWorkspace({
                         }}
                         className={`cursor-pointer border-b ${selected?.id === m.id ? 'bg-indigo-50' : 'hover:bg-slate-50'}`}
                       >
-                        <td className="p-3">
+                        <td className="px-3 py-1.5">
                           <button
                             aria-label={`Seleziona tavolo ${m.tableNumber ?? 'senza numero'}`}
                             aria-pressed={selected?.id === m.id}
-                            className="rounded border px-3 py-1 font-semibold"
+                            className="min-w-8 rounded border px-2 py-0.5 font-semibold"
                             onClick={() => {
                               setTableInput(null)
                               setSelectedId(m.id)
@@ -272,17 +273,17 @@ export function TournamentWorkspace({
                             {m.tableNumber ?? '—'}
                           </button>
                         </td>
-                        <td className={`p-3 ${m.result === "P1_WIN" ? "bg-green-100" : ""}`}>
+                        <td className={`px-3 py-1.5 ${m.result === "P1_WIN" ? "bg-green-100" : ""}`}>
                           {players.find((p) => p.id === m.player1Id)
                             ?.dropped && <svg role="img" aria-label="Drop" viewBox="0 0 16 16" className="mr-1 inline-block h-4 w-4"><path d="M3 3L13 13M13 3L3 13" stroke="black" strokeWidth="5" strokeLinecap="round" /><path d="M3 3L13 13M13 3L3 13" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" /></svg>}
                           {name(m.player1Id)}
                         </td>
-                        <td className={`p-3 ${m.result === "P2_WIN" ? "bg-green-100" : ""}`}>
+                        <td className={`px-3 py-1.5 ${m.result === "P2_WIN" ? "bg-green-100" : ""}`}>
                           {players.find((p) => p.id === m.player2Id)
                             ?.dropped && <svg role="img" aria-label="Drop" viewBox="0 0 16 16" className="mr-1 inline-block h-4 w-4"><path d="M3 3L13 13M13 3L3 13" stroke="black" strokeWidth="5" strokeLinecap="round" /><path d="M3 3L13 13M13 3L3 13" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" /></svg>}
                           {m.isBye ? '- BYE -' : name(m.player2Id)}
                         </td>
-                        <td className="p-3">
+                        <td className="px-3 py-1.5">
                           {m.isBye
                             ? 'BYE'
                             : m.result === 'P1_WIN'
@@ -298,7 +299,7 @@ export function TournamentWorkspace({
                   </tbody>
                 </table>
                 {!visible.length && (
-                  <p className="p-8 text-center text-slate-600">
+                  <p className="p-5 text-center text-slate-600">
                     {selectedRound
                       ? 'Nessun incontro da mostrare.'
                       : 'Iscrivi i giocatori e abbina il primo round.'}
@@ -306,9 +307,10 @@ export function TournamentWorkspace({
                 )}
               </>
             )}
-          </div>
+          </ScrollRegion>
         </section>
-        <aside className="space-y-4" aria-label="Controlli torneo">
+        <aside className="min-w-0" aria-label="Controlli torneo">
+          <ScrollRegion label="Comandi torneo" bottomSpace={32} className="space-y-3">
           <div className="flex flex-wrap gap-2">
             {currentRound >= roundCount ? <form action={finalizeSwiss.bind(null, id)}><ActionButton disabled={!active || matches.some(m => m.result === 'PENDING') || selectedRound !== currentRound}>Classifica finale</ActionButton></form> : <form action={advanceRound.bind(null, id, currentRound)}>
               <ActionButton disabled={!canAdvance}>
@@ -318,21 +320,21 @@ export function TournamentWorkspace({
             <button
               disabled={!editable}
               onClick={() => setManual(true)}
-              className="rounded border bg-white px-3 py-2 text-sm disabled:opacity-40"
+              className="rounded border bg-white px-3 py-1.5 text-sm disabled:opacity-40"
             >
               Abbinamenti manuali
             </button>
             {extraActions}
           </div>
-          <section className="rounded border bg-slate-50 p-4">
-            <h2 className="mb-3 font-semibold">Round selezionato</h2>
+          <section className="rounded border bg-slate-50 p-3">
+            <h2 className="mb-2 font-semibold">Round selezionato</h2>
             <label className="block text-sm">
               Round{' '}
               <select
                 aria-label="Round selezionato"
                 value={selectedRound}
                 onChange={(e) => router.push(href(Number(e.target.value)))}
-                className="ml-2 rounded border bg-white p-2"
+                className="ml-2 rounded border bg-white px-2 py-1"
               >
                 {!currentRound && <option value={0}>—</option>}
                 {Array.from({ length: currentRound }, (_, i) => (
@@ -343,7 +345,7 @@ export function TournamentWorkspace({
                 ))}
               </select>
             </label>
-            <div className="mt-3 flex gap-3 text-sm">
+            <div className="mt-2 flex flex-wrap gap-3 text-sm">
               {selectedRound > 1 && (
                 <Link className="underline" href={href(selectedRound - 1)}>
                   Round precedente
@@ -357,11 +359,11 @@ export function TournamentWorkspace({
             </div>
           </section>
           <section
-            className="rounded border p-4"
+            className="rounded border p-3"
             aria-label="Inserimento risultati"
           >
-            <h2 className="mb-3 font-semibold">Risultati per tavolo</h2>
-            {historical && resultsEditable && <button type="button" aria-pressed={historyUnlocked} onClick={() => setHistoryUnlocked(!historyUnlocked)} className="mb-3 rounded border px-3 py-2 text-sm">{historyUnlocked ? '🔓 Blocca modifica' : '🔒 Sblocca modifica'}</button>}
+            <h2 className="mb-2 font-semibold">Risultati per tavolo</h2>
+            {historical && resultsEditable && <button type="button" aria-pressed={historyUnlocked} onClick={() => setHistoryUnlocked(!historyUnlocked)} className="mb-3 rounded border px-3 py-1.5 text-sm">{historyUnlocked ? '🔓 Blocca modifica' : '🔒 Sblocca modifica'}</button>}
             <label className="text-sm">
               Tavolo{' '}
               <input
@@ -370,12 +372,12 @@ export function TournamentWorkspace({
                 min="1"
                 value={tableInput ?? selected?.tableNumber ?? ''}
                 onChange={(e) => setTableInput(e.target.value)}
-                className="ml-2 w-20 rounded border p-2"
+                className="ml-2 w-20 rounded border px-2 py-1"
               />
             </label>
             {selected ? (
               <div
-                className="mt-4 space-y-3"
+                className="mt-3 space-y-2"
                 key={`${selected.id}-${selected.result}`}
               >
                 {[selected.player1Id, selected.player2Id].map(
@@ -465,27 +467,16 @@ export function TournamentWorkspace({
                 )}
               </div>
             ) : (
-              <p className="mt-4 text-sm text-slate-600">
+              <p className="mt-3 text-sm text-slate-600">
                 {tableInput
                   ? 'Nessun incontro per questo numero di tavolo.'
                   : 'Seleziona un tavolo dalla tabella.'}
               </p>
             )}
           </section>
+          <div className="border-t pt-3">{tournamentActions}</div>
+          </ScrollRegion>
         </aside>
-      </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-        <Link
-          className="rounded border bg-white px-4 py-2 text-sm font-medium"
-          href={href(selectedRound, isStandings ? 'pairings' : 'standings')}
-        >
-          {isStandings ? 'Mostra abbinamenti' : 'Mostra classifica'}
-        </Link>
-        <div className="flex flex-wrap gap-2">
-          {selectedRound > 0 && <a className="rounded border bg-white px-4 py-2 text-sm" href={`/tournaments/${id}/pdf?type=pairings&round=${selectedRound}`}>Scarica abbinamenti PDF</a>}
-          {standingsRound > 0 && <a className="rounded border bg-white px-4 py-2 text-sm" href={`/tournaments/${id}/pdf?type=standings&round=${selectedRound}`}>Scarica classifica PDF</a>}
-        </div>
-        {footerActions}
       </div>
       {manual && (
         <ManualPairing
@@ -596,7 +587,7 @@ function ManualPairing({
           if (e.key === 'Tab') {
             const items = Array.from(
               dialogRef.current?.querySelectorAll<HTMLElement>(
-                'button:not(:disabled), input:not(:disabled)',
+                'button:not(:disabled), input:not(:disabled), [tabindex="0"]',
               ) ?? [],
             )
             const first = items[0],
@@ -618,7 +609,7 @@ function ManualPairing({
             }
           }
         }}
-        className="max-h-[95vh] w-full max-w-5xl overflow-y-auto rounded-lg bg-white p-5 shadow-xl"
+        className="max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl overflow-y-auto rounded-lg bg-white p-5 shadow-xl"
       >
         <h2 id="manual-title" className="text-xl font-bold">
           Abbinamenti manuali
@@ -633,7 +624,8 @@ function ManualPairing({
             <div
               role="listbox"
               aria-label="Incontri da separare"
-              className="min-h-48 max-h-96 overflow-auto rounded border"
+              tabIndex={0}
+              className="min-h-32 max-h-[min(45dvh,24rem)] overflow-auto rounded border"
             >
               {draft.map((m, i) => (
                 <button
@@ -680,7 +672,7 @@ function ManualPairing({
             <h3 className="mb-2 font-semibold">
               Giocatori senza avversario / BYE
             </h3>
-            <div className="min-h-48 max-h-96 overflow-auto rounded border">
+            <div role="region" aria-label="Giocatori senza avversario" tabIndex={0} className="min-h-32 max-h-[min(45dvh,24rem)] overflow-auto rounded border">
               {pool.map((pid) => (
                 <label key={pid} className="flex gap-3 border-b p-3 text-sm">
                   <input

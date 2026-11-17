@@ -3,17 +3,29 @@ import { deletePlayer } from '@/lib/actions'
 import { TOURN_PROGRESS } from '@/lib/constants'
 import { prisma } from '@/lib/db'
 import Link from 'next/link'
+import { Pagination } from '@/components/pagination'
+import { ScrollRegion } from '@/components/scroll-region'
+import { paginate, PAGE_SIZE } from '@/lib/pagination'
 
 export default async function PlayersPage({
   searchParams,
 }: {
-  searchParams?: { q?: string; status?: string }
+  searchParams?: { q?: string; status?: string; page?: string }
 }) {
   const query = searchParams?.q?.trim() ?? ''
   const status = searchParams?.status
 
   const allPlayers = await prisma.player.findMany({
-    orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+    orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
+    select: { id: true, lastName: true, firstName: true, udeId: true },
+  })
+
+  const tokens = query.toLocaleLowerCase().split(/\s+/)
+  const filteredPlayers = allPlayers.filter(p => tokens.every(t => `${p.lastName} ${p.firstName} ${p.udeId ?? ''}`.toLocaleLowerCase().includes(t)))
+  const { page, pageCount, skip } = paginate(filteredPlayers.length, searchParams?.page)
+  const players = await prisma.player.findMany({
+    where: { id: { in: filteredPlayers.slice(skip, skip + PAGE_SIZE).map(p => p.id) } },
+    orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
     include: {
       enrollments: {
         where: {
@@ -26,12 +38,9 @@ export default async function PlayersPage({
     },
   })
 
-  const tokens = query.toLocaleLowerCase().split(/\s+/)
-  const players = allPlayers.filter(p => tokens.every(t => `${p.lastName} ${p.firstName} ${p.udeId ?? ''}`.toLocaleLowerCase().includes(t)))
-
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h1 className="text-3xl font-bold">Giocatori</h1>
         <Link
           href="/players/new"
@@ -85,7 +94,7 @@ export default async function PlayersPage({
         </div>
       </form>
 
-      <div className="bg-white rounded-lg shadow overflow-hidden border border-gray-200">
+      <ScrollRegion label="Elenco giocatori" bottomSpace={112} className="bg-white rounded-lg shadow border border-gray-200">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
@@ -147,7 +156,8 @@ export default async function PlayersPage({
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
+      <Pagination page={page} pageCount={pageCount} total={filteredPlayers.length} pathname="/players" query={query} label="giocatori" />
     </div>
   )
 }

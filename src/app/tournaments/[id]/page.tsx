@@ -20,6 +20,7 @@ import {
 import { MATCH_RESULT, TOURN_PROGRESS } from '@/lib/constants'
 import { calculateStandings } from '@/lib/standings'
 import { PlayerPicker } from '@/components/player-picker'
+import { ScrollRegion } from '@/components/scroll-region'
 import { ConfirmSubmitButton } from '@/components/confirm-submit-button'
 import { TournamentWorkspace } from '@/components/tournament-workspace'
 import { manualPairingFingerprint } from '@/lib/manual-pairing'
@@ -243,6 +244,7 @@ export default async function TournamentDetailPage({
     (t.currentRound === 0 ? t.enrollments.some((e) => !e.dropped) : complete) &&
     isViewingCurrentRound
   const playersTab = searchParams?.tab === 'players'
+  const isStandings = !playersTab && searchParams?.view === 'standings'
   const baseHref = `/tournaments/${t.id}?round=${selectedRound}`
   const roundStatuses: Record<string, string> = {
     'match-updated': 'Risultato salvato e classifiche aggiornate.',
@@ -262,10 +264,10 @@ export default async function TournamentDetailPage({
           ? 'Abbinamenti manuali salvati.'
           : statusMessage?.text)
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
+    <div className="tournament-detail space-y-3">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
         <div>
-          <h1 className="text-3xl font-bold">{t.name}</h1>
+          <h1 className="text-2xl font-bold">{t.name}</h1>
           <p className="mt-1 text-sm text-slate-600">
             {t.type} · {t.format} · Round {t.currentRound} di {t.roundCount} ·{' '}
             {t.progress === TOURN_PROGRESS.FINISHED
@@ -274,10 +276,10 @@ export default async function TournamentDetailPage({
           </p>
         </div>
         <details className="relative">
-          <summary className="cursor-pointer rounded border bg-white px-4 py-2 text-sm">
+          <summary className="cursor-pointer rounded border bg-white px-3 py-1.5 text-sm">
             Altre azioni
           </summary>
-          <div className="absolute right-0 z-20 mt-2 w-72 space-y-3 rounded border bg-white p-4 shadow-lg">
+          <div className="absolute right-0 z-20 mt-2 max-h-[60dvh] w-72 max-w-[calc(100vw-2rem)] space-y-3 overflow-auto rounded border bg-white p-4 shadow-lg">
             {t.snapshots.length > 0 && (
               <form action={restoreLatestCheckpoint.bind(null, t.id)}>
                 <button className="text-sm underline">
@@ -320,21 +322,31 @@ export default async function TournamentDetailPage({
         </details>
       </header>
       {t.type === 'SWISS' && <PlayoffPanel tournament={t} />}
-      <nav aria-label="Schede torneo" className="flex gap-1 border-b">
+      <nav aria-label="Schede torneo" className="flex flex-wrap items-center gap-x-1 gap-y-2 border-b pb-2">
         <Link
           aria-current={playersTab ? 'page' : undefined}
-          className={`px-5 py-3 text-sm font-semibold ${playersTab ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-600'}`}
+          className={`px-3 py-2 text-sm font-semibold ${playersTab ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-600'}`}
           href={`${baseHref}&tab=players`}
         >
           Iscritti ({t.enrollments.length})
         </Link>
         <Link
-          aria-current={!playersTab ? 'page' : undefined}
-          className={`px-5 py-3 text-sm font-semibold ${!playersTab ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-600'}`}
+          aria-current={!playersTab && !isStandings ? 'page' : undefined}
+          className={`px-3 py-2 text-sm font-semibold ${!playersTab && !isStandings ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-600'}`}
           href={baseHref}
         >
           Torneo
         </Link>
+        <Link
+          className={`rounded border px-3 py-1.5 text-sm font-medium ${isStandings ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
+          href={`${baseHref}&view=${isStandings ? 'pairings' : 'standings'}`}
+        >
+          {isStandings ? 'Mostra abbinamenti' : 'Mostra classifica'}
+        </Link>
+        <div className="flex flex-wrap gap-2 lg:ml-auto">
+          {selectedRoundMatches.length > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=pairings&round=${selectedRound}`}>Scarica abbinamenti PDF</a>}
+          {displayStandingsRound > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=standings&round=${selectedRound}`}>Scarica classifica PDF</a>}
+        </div>
       </nav>
       {statusText && (
         <p
@@ -345,10 +357,12 @@ export default async function TournamentDetailPage({
         </p>
       )}
       {playersTab ? (
-        <div className="space-y-4">
-          <h2 className="border-b pb-2 text-xl font-bold">
+        <div className="space-y-3">
+          <h2 className="border-b pb-2 text-lg font-bold">
             Iscritti ({t.enrollments.length})
           </h2>
+          <div className="grid items-start gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-3">
           <p>Turni previsti: {t.currentRound === 0 && t.roundCountMode === 'AUTO' ? automaticRounds(t.enrollments.filter(e => !e.dropped).length) : t.roundCount} ({t.roundCountMode === 'AUTO' ? 'automatici' : 'personalizzati'})</p>
           {t.type === 'SWISS' && t.currentRound === 0 && t.progress === 'ACTIVE' && <form action={configureRounds} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="tournamentId" value={t.id}/>
@@ -358,7 +372,7 @@ export default async function TournamentDetailPage({
           </form>}
 
           {t.progress === TOURN_PROGRESS.ACTIVE && t.currentRound === 0 && (
-            <div className="space-y-3 rounded border border-gray-200 bg-white p-4">
+            <div className="space-y-2 rounded border border-gray-200 bg-white p-3">
               <div>
                 <h3 className="font-semibold text-gray-900">
                   Iscrivi giocatore esistente
@@ -392,7 +406,7 @@ export default async function TournamentDetailPage({
 
               <form
                 action={createAndEnrollPlayer}
-                className="grid grid-cols-1 gap-2 md:grid-cols-4"
+                className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1"
               >
                 <input type="hidden" name="tournamentId" value={t.id} />
                 <input
@@ -421,11 +435,13 @@ export default async function TournamentDetailPage({
               </form>
             </div>
           )}
-          <ul className="max-h-[500px] divide-y overflow-auto rounded border bg-white">
+          </div>
+          <ScrollRegion label="Iscritti" className="rounded border bg-white">
+          <ul className="divide-y">
             {t.enrollments.map((enrollment) => (
               <li
                 key={enrollment.id}
-                className="flex items-center justify-between gap-3 p-3"
+                className="flex items-center justify-between gap-3 px-3 py-2"
               >
                 <div>
                   <span
@@ -490,6 +506,8 @@ export default async function TournamentDetailPage({
               </li>
             ))}
           </ul>
+          </ScrollRegion>
+          </div>
         </div>
       ) : (
         <TournamentWorkspace
@@ -522,27 +540,27 @@ export default async function TournamentDetailPage({
               <form action={repairCurrentRound.bind(null, t.id)}>
                 <ConfirmSubmitButton
                   confirmMessage="Rigenerare gli abbinamenti? Le modifiche del round corrente saranno annullate."
-                  className="rounded border px-3 py-2 text-sm"
+                  className="rounded border px-3 py-1.5 text-sm"
                 >
                   Rigenera abbinamenti
                 </ConfirmSubmitButton>
               </form>
             )
           }
-          footerActions={
+          tournamentActions={
             t.progress === TOURN_PROGRESS.ACTIVE ? (
               <form action={closeTournament.bind(null, t.id)}>
                 <ConfirmSubmitButton
                   confirmMessage="Chiudere il torneo?"
                   disabled={t.currentRound > 0 && !complete}
-                  className="rounded bg-slate-800 px-4 py-2 text-sm text-white disabled:opacity-40"
+                  className="rounded bg-slate-800 px-3 py-1.5 text-sm text-white disabled:opacity-40"
                 >
                   Chiudi Torneo
                 </ConfirmSubmitButton>
               </form>
             ) : (
               <form action={reopenTournament.bind(null, t.id)}>
-                <button className="rounded border px-4 py-2 text-sm">
+                <button className="rounded border px-3 py-1.5 text-sm">
                   Riapri Torneo
                 </button>
               </form>

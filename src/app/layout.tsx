@@ -19,11 +19,11 @@ export default function RootLayout({
     <html lang="en">
       <body className={inter.className}>
         <nav className="bg-indigo-700 text-white p-4 shadow-md">
-          <div className="container mx-auto flex justify-between items-center">
+          <div className="container mx-auto flex flex-wrap justify-between items-center gap-3">
             <Link href="/" className="text-xl font-bold">
               Mantis Clone
             </Link>
-            <div className="space-x-6">
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
               <Link href="/" className="hover:text-indigo-200">
                 Home
               </Link>
@@ -36,7 +36,7 @@ export default function RootLayout({
             </div>
           </div>
         </nav>
-        <main className="container mx-auto p-8">{children}</main>
+        <main className="container mx-auto min-w-0 p-4 sm:p-8">{children}</main>
       </body>
     </html>
   )

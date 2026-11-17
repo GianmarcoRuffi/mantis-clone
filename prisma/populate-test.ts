@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { PrismaClient } from '@prisma/client'
@@ -9,7 +10,13 @@ import { generatePairings } from '../src/lib/swiss-pairing'
 import { automaticRounds } from '../src/lib/tournament-rules'
 import { createTournamentSnapshot } from '../src/lib/tournament-snapshots'
 
-const databasePath = fileURLToPath(new URL('./test.db', import.meta.url))
+const args = process.argv.slice(2)
+if (args.length && (args.length !== 2 || args[0] !== '--database')) {
+  throw new Error('Uso: tsx prisma/populate-test.ts [--database percorso.db]')
+}
+const databasePath = args.length
+  ? resolve(args[1])
+  : fileURLToPath(new URL('./test.db', import.meta.url))
 const prisma = new PrismaClient({ datasources: { db: { url: `file:${databasePath}` } } })
 
 const firstNames = ['Andrea', 'Giulia', 'Marco', 'Sara', 'Luca', 'Elena', 'Matteo', 'Chiara', 'Davide', 'Alice', 'Simone', 'Martina']
@@ -25,7 +32,7 @@ const scenarios = [
 
 async function main() {
   if (!existsSync(databasePath)) {
-    throw new Error('Database di test assente: esegui prima npm run db:test:prepare.')
+    throw new Error(`Database assente: ${databasePath}. Per preparare quello di test esegui npm run db:test:prepare.`)
   }
 
   const summary = await prisma.$transaction(async (tx) => {
@@ -95,7 +102,7 @@ async function main() {
     return { addedPlayers, addedTournaments }
   }, { timeout: 30_000 })
 
-  console.log(`Database di test: aggiunti ${summary.addedPlayers} giocatori mock e ${summary.addedTournaments} tornei. Dati esistenti conservati.`)
+  console.log(`Database ${databasePath}: aggiunti ${summary.addedPlayers} giocatori mock e ${summary.addedTournaments} tornei. Dati esistenti conservati.`)
 }
 
 main()

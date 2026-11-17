@@ -2,21 +2,28 @@ import { ConfirmSubmitButton } from '@/components/confirm-submit-button'
 import { deleteTournament } from '@/lib/actions'
 import { prisma } from '@/lib/db'
 import Link from 'next/link'
+import { Pagination } from '@/components/pagination'
+import { ScrollRegion } from '@/components/scroll-region'
+import { paginate, PAGE_SIZE } from '@/lib/pagination'
 
 export default async function TournamentsPage({
   searchParams,
 }: {
-  searchParams?: { status?: string }
+  searchParams?: { status?: string; page?: string }
 }) {
   const status = searchParams?.status
 
+  const total = await prisma.tournament.count()
+  const { page, pageCount, skip } = paginate(total, searchParams?.page)
   const tournaments = await prisma.tournament.findMany({
-    orderBy: { date: 'desc' },
+    orderBy: [{ date: 'desc' }, { id: 'asc' }],
+    skip,
+    take: PAGE_SIZE,
   })
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h1 className="text-3xl font-bold">Tornei</h1>
         <Link
           href="/tournaments/new"
@@ -32,7 +39,7 @@ export default async function TournamentsPage({
         </div>
       )}
 
-      <div className="bg-white rounded-lg shadow overflow-hidden border border-gray-200">
+      <ScrollRegion label="Elenco tornei" bottomSpace={112} className="bg-white rounded-lg shadow border border-gray-200">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
@@ -103,7 +110,8 @@ export default async function TournamentsPage({
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
+      <Pagination page={page} pageCount={pageCount} total={total} pathname="/tournaments" label="tornei" />
     </div>
   )
 }

@@ -38,6 +38,12 @@ corso includono risultati, classifiche dei turni completati e incontri ancora
 da riportare nel turno corrente. Rieseguire il comando non duplica i dati e
 conserva le modifiche apportate ai tornei mock già presenti.
 
+Se avvii l'app con `npm run dev` sul database predefinito `prisma/dev.db`,
+aggiungi i mock a quel database con `npm run db:populate`. Se usi un altro
+percorso, specificalo con
+`npx tsx prisma/populate-test.ts --database /percorso/database.db`.
+Anche questi comandi conservano i dati esistenti ed evitano duplicati.
+
 ```bash
 npm run dev:test
 ```
