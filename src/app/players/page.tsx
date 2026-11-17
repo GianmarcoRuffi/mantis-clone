@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { ConfirmSubmitButton } from '@/components/confirm-submit-button'
+import { StatusToast } from '@/components/status-toast'
 import { deletePlayer } from '@/lib/actions'
 import { TOURN_PROGRESS } from '@/lib/constants'
 import { prisma } from '@/lib/db'
@@ -51,15 +53,11 @@ export default async function PlayersPage({
       </div>
 
       {status === 'player-deleted' && (
-        <div className="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          Giocatore eliminato correttamente.
-        </div>
+        <StatusToast key={randomUUID()} message="Giocatore eliminato correttamente." />
       )}
 
       {status === 'player-active-tournament' && (
-        <div className="rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Non puoi eliminare un giocatore presente in un torneo attivo.
-        </div>
+        <StatusToast key={randomUUID()} tone="warning" message="Non puoi eliminare un giocatore presente in un torneo attivo." />
       )}
 
       <form className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4 shadow sm:flex-row sm:items-end">

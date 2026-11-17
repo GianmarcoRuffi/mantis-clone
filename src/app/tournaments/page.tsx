@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { ConfirmSubmitButton } from '@/components/confirm-submit-button'
+import { StatusToast } from '@/components/status-toast'
 import { deleteTournament } from '@/lib/actions'
 import { prisma } from '@/lib/db'
 import Link from 'next/link'
@@ -34,9 +36,7 @@ export default async function TournamentsPage({
       </div>
 
       {status === 'tournament-deleted' && (
-        <div className="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          Torneo eliminato correttamente.
-        </div>
+        <StatusToast key={randomUUID()} message="Torneo eliminato correttamente." />
       )}
 
       <ScrollRegion label="Elenco tornei" bottomSpace={112} className="bg-white rounded-lg shadow border border-gray-200">

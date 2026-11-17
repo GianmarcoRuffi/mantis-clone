@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import Link from 'next/link'
 import { automaticRounds } from '@/lib/tournament-rules'
 import { PlayoffPanel } from '@/components/playoff-panel'
@@ -349,16 +350,15 @@ export default async function TournamentDetailPage({
           {displayStandingsRound > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=standings&round=${selectedRound}`}>Scarica classifica PDF</a>}
         </div>
       </nav>
-      {statusText && searchParams?.status === 'match-updated' && (
-        <StatusToast key={`${t.id}:${t.updatedAt.toISOString()}`} message={statusText} />
-      )}
-      {statusText && searchParams?.status !== 'match-updated' && (
-        <p
-          role="status"
-          className="rounded border bg-slate-50 px-4 py-3 text-sm"
-        >
-          {statusText}
-        </p>
+      {statusText && (
+        <StatusToast
+          key={randomUUID()}
+          message={statusText}
+          tone={[
+            'round-incomplete', 'round-stale', 'manual-pairing-stale',
+            'manual-pairing-invalid', 'player-already-enrolled', 'manual-pairing-cancelled',
+          ].includes(searchParams?.status ?? '') ? 'warning' : 'success'}
+        />
       )}
       {playersTab ? (
         <div className="space-y-3">
