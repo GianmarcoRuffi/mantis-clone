@@ -21,6 +21,7 @@ import { MATCH_RESULT, TOURN_PROGRESS } from '@/lib/constants'
 import { calculateStandings } from '@/lib/standings'
 import { PlayerPicker } from '@/components/player-picker'
 import { ScrollRegion } from '@/components/scroll-region'
+import { StatusToast } from '@/components/status-toast'
 import { ConfirmSubmitButton } from '@/components/confirm-submit-button'
 import { TournamentWorkspace } from '@/components/tournament-workspace'
 import { manualPairingFingerprint } from '@/lib/manual-pairing'
@@ -348,7 +349,10 @@ export default async function TournamentDetailPage({
           {displayStandingsRound > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=standings&round=${selectedRound}`}>Scarica classifica PDF</a>}
         </div>
       </nav>
-      {statusText && (
+      {statusText && searchParams?.status === 'match-updated' && (
+        <StatusToast key={`${t.id}:${t.updatedAt.toISOString()}`} message={statusText} />
+      )}
+      {statusText && searchParams?.status !== 'match-updated' && (
         <p
           role="status"
           className="rounded border bg-slate-50 px-4 py-3 text-sm"
