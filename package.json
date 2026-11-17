@@ -11,6 +11,7 @@
     "db:seed": "prisma db seed",
     "db:import:mantis": "tsx prisma/import-mantis-players.ts",
     "db:test:prepare": "node scripts/prepare-test-db.mjs",
+    "db:test:populate": "tsx prisma/populate-test.ts",
     "dev:test": "node scripts/run-test-server.mjs dev",
     "start:test": "node scripts/run-test-server.mjs start",
     "test:standings": "node --import tsx --test tests/standings.test.ts",

@@ -25,6 +25,19 @@ Il comando crea `prisma/test.db` con un backup SQLite coerente anche mentre il d
 
 ## Avviare l’applicazione sui dati di test
 
+Per aggiungere 72 giocatori fittizi e sei tornei Swiss pronti per le prove:
+
+```bash
+npm run db:test:populate
+```
+
+Il comando usa esclusivamente `prisma/test.db` e conserva i dati esistenti. I
+giocatori hanno il suffisso `(Mock)` e i tornei il prefisso `MOCK`: 20, 30 e 50
+iscritti da avviare, 24 al secondo turno, 30 al terzo e 60 al quarto. I tornei in
+corso includono risultati, classifiche dei turni completati e incontri ancora
+da riportare nel turno corrente. Rieseguire il comando non duplica i dati e
+conserva le modifiche apportate ai tornei mock già presenti.
+
 ```bash
 npm run dev:test
 ```
