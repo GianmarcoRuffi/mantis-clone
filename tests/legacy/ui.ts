@@ -246,10 +246,23 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
       assert.equal(regenerated.length, 2)
       assert.ok(regenerated.every(match => match.result === 'PENDING'))
       assert.ok(regenerated.every(match => match.id !== first.id))
+      const table = regenerated[0]
+      await page.getByRole('button', { name: `Seleziona tavolo ${table.tableNumber}`, exact: true }).click()
+      await action(page, () => page.locator(`input[name=winnerId][value="${table.player1Id}"]`).click())
+      const savedRound = await db.match.findMany({ where: { tournamentId: smoke.id }, orderBy: { id: 'asc' } })
+      assert.equal(savedRound.find(match => match.id === table.id)?.result, 'P1_WIN')
       if (await page.locator('details').getAttribute('open') === null) await page.getByText('Altre azioni', { exact: true }).click()
       await action(page, () => page.getByRole('button', { name: 'Annulla ultimo round', exact: true }).click())
       assert.equal((await db.tournament.findUniqueOrThrow({ where: { id: smoke.id } })).currentRound, 0)
       assert.equal(await db.match.count({ where: { tournamentId: smoke.id } }), 0)
+      assert.equal(await page.getByRole('button', { name: 'Annulla ultima azione', exact: true, includeHidden: true }).count(), 0)
+      if (!await page.getByText('Altre azioni', { exact: true }).evaluate(el => el.closest('details')?.open)) {
+        await page.getByText('Altre azioni', { exact: true }).click()
+      }
+      await action(page, () => page.getByRole('button', { name: 'Ripristina round annullato', exact: true }).click())
+      assert.equal((await db.tournament.findUniqueOrThrow({ where: { id: smoke.id } })).currentRound, 1)
+      assert.deepEqual(await db.match.findMany({ where: { tournamentId: smoke.id }, orderBy: { id: 'asc' } }),
+        savedRound)
       add('*', 0, 'round-controls-and-stale-draft', [])
     } finally { await staleTab.close() }
     console.log('Riavvio server e verifica di tutti i turni persistiti')

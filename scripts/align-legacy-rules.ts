@@ -21,6 +21,7 @@ async function main() {
     const tournaments = await tx.tournament.findMany({ include: { enrollments: true, matches: true, standings: true, playoffSeeds: true, playoffMatches: true } })
     let matchesChanged = 0, standingsChanged = 0, snapshotsChanged = 0, quartersChanged = 0
     for (const t of tournaments) {
+      const totalBefore = matchesChanged + standingsChanged + snapshotsChanged + quartersChanged
       const before = { tournament: t, enrollments: t.enrollments, matches: t.matches, standings: t.standings, playoffSeeds: t.playoffSeeds, playoffMatches: t.playoffMatches }
       const after = alignLegacyRules(before)
       for (let i = 0; i < t.matches.length; i++) {
@@ -48,6 +49,9 @@ async function main() {
         if (data === snapshot.data) continue
         await tx.tournamentSnapshot.update({ where: { id: snapshot.id }, data: { data } })
         snapshotsChanged++
+      }
+      if (totalBefore !== matchesChanged + standingsChanged + snapshotsChanged + quartersChanged) {
+        await tx.tournamentRoundRecovery.deleteMany({ where: { tournamentId: t.id } })
       }
     }
     return { tournaments: tournaments.length, matchesChanged, standingsChanged, snapshotsChanged, quartersChanged }

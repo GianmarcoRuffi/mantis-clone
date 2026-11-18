@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
-    "start": "next start",
+    "start": "next start --hostname 127.0.0.1",
     "db:align:legacy": "tsx scripts/align-legacy-rules.ts",
     "test:rules": "node --import tsx --test tests/*.test.ts",
     "test:legacy:decompiled": "python3 scripts/verify-decompiled-standings.py && python3 scripts/verify-decompiled-pairings.py",

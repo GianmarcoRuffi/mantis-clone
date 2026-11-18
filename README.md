@@ -13,7 +13,10 @@ npm run db:generate
 npm run db:migrate
 ```
 
-`DATABASE_URL` imposta il database principale e per impostazione iniziale punta a `prisma/dev.db`. Se il progetto contiene già un `.env`, i comandi ne conservano le impostazioni.
+`DATABASE_URL` imposta il database principale e per impostazione iniziale punta a `prisma/dev.db`. Git ignora il file locale `.env`. Il modello versionato è `.env.example`.
+
+Gli script `npm run dev` e `npm run start` ascoltano su `127.0.0.1`.
+`npm run db:seed` importa i giocatori mancanti dall’archivio Mantis e conserva i dati presenti.
 
 ## Preparare il database di test
 
@@ -80,6 +83,8 @@ In **Abbinamenti manuali**, gli split e i nuovi incontri restano in bozza fino a
 senza avversario ricevono un BYE; incontri e BYE non modificati conservano i loro
 risultati. Se nel frattempo il torneo è cambiato, riaprire la finestra prima di
 riprovare. I comandi di ripristino sono raccolti in **Altre azioni**.
+**Ripristina round annullato** recupera il round con i risultati salvati. Il
+recupero resta disponibile fino alla successiva modifica del torneo.
 
 ## Spareggi della classifica
 
@@ -122,7 +127,6 @@ Prima di usare il clone in un torneo reale, considera questi punti ancora da spe
 - è disponibile l’eliminazione singola nell’interfaccia, ma gli abbinamenti applicano ancora il sistema Swiss;
 - i risultati si inseriscono come vittoria 1–0 o sconfitta 0–1, senza punteggi parziali o pareggi;
 - l’eliminazione di un giocatore rimuove dati collegati ai tornei conclusi e ne altera lo storico;
-- il seed rimuove i dati prima di completare e validare l’importazione;
 - i checkpoint manuali e il ripristino del torneo hanno comportamenti da verificare;
 - alcune operazioni validano lo stato prima di aprire la transazione, con un possibile problema in caso di richieste simultanee;
 

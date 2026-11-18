@@ -6,23 +6,12 @@ import { insertMissingPlayers, loadPlayersFromMdb, resolveDefaultMdbPath } from 
 
 const prisma = new PrismaClient()
 
-async function resetDatabase() {
-  await prisma.standing.deleteMany()
-  await prisma.match.deleteMany()
-  await prisma.tournamentSnapshot.deleteMany()
-  await prisma.enrollment.deleteMany()
-  await prisma.tournament.deleteMany()
-  await prisma.player.deleteMany()
-}
-
 async function main() {
   const mdbPath = process.env.MANTIS_MDB_PATH ?? resolveDefaultMdbPath()
 
   if (!existsSync(mdbPath)) {
     throw new Error(`MDB non trovato: ${mdbPath}`)
   }
-
-  await resetDatabase()
 
   const players = await loadPlayersFromMdb(mdbPath)
 

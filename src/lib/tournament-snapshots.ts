@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { prisma } from './db'
 import { alignLegacyRules } from './legacy-rules-migration'
 import type { Prisma } from '@prisma/client'
@@ -49,20 +50,16 @@ export type TournamentSnapshotPayload = {
 }
 
 function parseSnapshotPayload(data: string): TournamentSnapshotPayload {
-  return alignLegacyRules(JSON.parse(data) as TournamentSnapshotPayload)
+  const payload = JSON.parse(data)
+  return payload.version === 1 ? payload : alignLegacyRules(payload)
 }
 
-export async function createTournamentSnapshot(
-  tournamentId: string,
-  reason: string,
-  roundNumber?: number,
-  tx: Prisma.TransactionClient = prisma
-) {
+export async function captureTournament(tournamentId: string, tx: Prisma.TransactionClient) {
   const tournament = await tx.tournament.findUnique({
     where: { id: tournamentId },
     include: {
-      playoffSeeds: true,
-      playoffMatches: true,
+      playoffSeeds: { orderBy: { id: 'asc' } },
+      playoffMatches: { orderBy: { id: 'asc' } },
       enrollments: {
         orderBy: { id: 'asc' },
       },
@@ -133,6 +130,17 @@ export async function createTournamentSnapshot(
     })),
   }
 
+  return { version: 1 as const, ...payload }
+}
+
+export function tournamentFingerprint(payload: Awaited<ReturnType<typeof captureTournament>>) {
+  return createHash('sha256').update(JSON.stringify(payload)).digest('hex')
+}
+
+export async function createTournamentSnapshot(tournamentId: string, reason: string, roundNumber?: number, tx: Prisma.TransactionClient = prisma) {
+  const payload = await captureTournament(tournamentId, tx)
+  if (!payload) return null
+  await tx.tournamentRoundRecovery.deleteMany({ where: { tournamentId } })
   return tx.tournamentSnapshot.create({
     data: {
       tournamentId,
@@ -143,94 +151,91 @@ export async function createTournamentSnapshot(
   })
 }
 
-export async function findLatestTournamentSnapshot(tournamentId: string) {
-  return prisma.tournamentSnapshot.findFirst({
+export async function findLatestTournamentSnapshot(tournamentId: string, tx: Prisma.TransactionClient = prisma) {
+  return tx.tournamentSnapshot.findFirst({
     where: { tournamentId },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { sequence: 'desc' },
   })
 }
 
-export async function findRoundStartSnapshot(tournamentId: string, roundNumber: number) {
-  return prisma.tournamentSnapshot.findFirst({
+export async function findRoundStartSnapshot(tournamentId: string, roundNumber: number, tx: Prisma.TransactionClient = prisma) {
+  return tx.tournamentSnapshot.findFirst({
     where: {
       tournamentId,
       reason: 'BEFORE_ROUND_START',
       roundNumber,
     },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { sequence: 'desc' },
   })
 }
 
-export async function restoreTournamentSnapshot(snapshotId: string) {
-  const snapshot = await prisma.tournamentSnapshot.findUnique({
-    where: { id: snapshotId },
+export async function restoreTournamentSnapshot(snapshotId: string, tx: Prisma.TransactionClient) {
+  const snapshot = await tx.tournamentSnapshot.findUnique({ where: { id: snapshotId } })
+  if (!snapshot) return
+  await applyTournamentSnapshot(snapshot.tournamentId, snapshot.data, tx)
+  await tx.tournamentSnapshot.deleteMany({
+    where: { tournamentId: snapshot.tournamentId, sequence: { gte: snapshot.sequence } },
+  })
+  await tx.tournamentRoundRecovery.deleteMany({ where: { tournamentId: snapshot.tournamentId } })
+}
+
+export async function applyTournamentSnapshot(tournamentId: string, data: string, tx: Prisma.TransactionClient) {
+  const payload = parseSnapshotPayload(data)
+  await tx.playoffMatch.deleteMany({ where: { tournamentId: tournamentId } })
+  await tx.playoffSeed.deleteMany({ where: { tournamentId: tournamentId } })
+  if (payload.playoffSeeds?.length) await tx.playoffSeed.createMany({ data: payload.playoffSeeds })
+  if (payload.playoffMatches?.length) await tx.playoffMatch.createMany({ data: payload.playoffMatches })
+  await tx.standing.deleteMany({
+    where: { tournamentId: tournamentId },
   })
 
-  if (!snapshot) {
-    return null
+  await tx.match.deleteMany({
+    where: { tournamentId: tournamentId },
+  })
+
+  await tx.enrollment.deleteMany({
+    where: { tournamentId: tournamentId },
+  })
+
+  await tx.tournament.update({
+    where: { id: tournamentId },
+    data: {
+      currentRound: payload.tournament.currentRound,
+      progress: payload.tournament.progress,
+      swissFinalized: payload.tournament.swissFinalized ?? false,
+      roundCountMode: payload.tournament.roundCountMode,
+      roundCount: payload.tournament.roundCount,
+    },
+  })
+
+  if (payload.enrollments.length > 0) {
+    await tx.enrollment.createMany({
+      data: payload.enrollments,
+    })
   }
 
-  const payload = parseSnapshotPayload(snapshot.data)
-
-  await prisma.$transaction(async (tx) => {
-    await tx.playoffMatch.deleteMany({ where: { tournamentId: snapshot.tournamentId } })
-    await tx.playoffSeed.deleteMany({ where: { tournamentId: snapshot.tournamentId } })
-    if (payload.playoffSeeds?.length) await tx.playoffSeed.createMany({ data: payload.playoffSeeds })
-    if (payload.playoffMatches?.length) await tx.playoffMatch.createMany({ data: payload.playoffMatches })
-    await tx.standing.deleteMany({
-      where: { tournamentId: snapshot.tournamentId },
+  if (payload.matches.length > 0) {
+    await tx.match.createMany({
+      data: payload.matches,
     })
+  }
 
-    await tx.match.deleteMany({
-      where: { tournamentId: snapshot.tournamentId },
+  if (payload.standings.length > 0) {
+    await tx.standing.createMany({
+      data: payload.standings.map((standing) => ({
+        id: standing.id,
+        playerId: standing.playerId,
+        tournamentId: standing.tournamentId,
+        roundNumber: standing.roundNumber,
+        matchPoints: standing.matchPoints,
+        tiebreaker1: standing.tiebreaker1 ?? 0,
+        tiebreaker2: standing.tiebreaker2 ?? 0,
+        tiebreaker3: standing.tiebreaker3 ?? 0,
+        gamesWon: standing.gamesWon,
+        gamesLost: standing.gamesLost,
+        gamesDrawn: standing.gamesDrawn,
+        rank: standing.rank,
+      })),
     })
-
-    await tx.enrollment.deleteMany({
-      where: { tournamentId: snapshot.tournamentId },
-    })
-
-    await tx.tournament.update({
-      where: { id: snapshot.tournamentId },
-      data: {
-        currentRound: payload.tournament.currentRound,
-        progress: payload.tournament.progress,
-        swissFinalized: payload.tournament.swissFinalized ?? false,
-        roundCountMode: payload.tournament.roundCountMode,
-        roundCount: payload.tournament.roundCount,
-      },
-    })
-
-    if (payload.enrollments.length > 0) {
-      await tx.enrollment.createMany({
-        data: payload.enrollments,
-      })
-    }
-
-    if (payload.matches.length > 0) {
-      await tx.match.createMany({
-        data: payload.matches,
-      })
-    }
-
-    if (payload.standings.length > 0) {
-      await tx.standing.createMany({
-        data: payload.standings.map((standing) => ({
-          id: standing.id,
-          playerId: standing.playerId,
-          tournamentId: standing.tournamentId,
-          roundNumber: standing.roundNumber,
-          matchPoints: standing.matchPoints,
-          tiebreaker1: standing.tiebreaker1 ?? 0,
-          tiebreaker2: standing.tiebreaker2 ?? 0,
-          tiebreaker3: standing.tiebreaker3 ?? 0,
-          gamesWon: standing.gamesWon,
-          gamesLost: standing.gamesLost,
-          gamesDrawn: standing.gamesDrawn,
-          rank: standing.rank,
-        })),
-      })
-    }
-  })
-
-  return snapshot
+  }
 }

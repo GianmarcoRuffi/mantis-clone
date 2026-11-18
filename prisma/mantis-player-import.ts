@@ -80,11 +80,12 @@ async function exportPlayersFromMdb(mdbPath: string, repoRoot: string) {
     .map((line) => line.trimEnd())
     .filter(Boolean)
 
-  if (!headerLine) {
-    return [] as RawPlayer[]
-  }
+  if (!headerLine) throw new Error("Export MDB privo di intestazione.")
 
   const headers = headerLine.split('\t')
+  if (!['PlayerID', 'NameFirst', 'NameLast'].every(column => headers.includes(column))) {
+    throw new Error('Colonne mancanti nell’export MDB.')
+  }
 
   return lines.map((line) => {
     const columns = line.split('\t').map(decodeEscapedValue)

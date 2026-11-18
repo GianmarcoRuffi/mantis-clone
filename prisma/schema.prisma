@@ -47,6 +47,7 @@ model Tournament {
   enrollments  Enrollment[]
   matches      Match[]
   snapshots    TournamentSnapshot[]
+  roundRecovery TournamentRoundRecovery?
   standings    Standing[]
 }
 
@@ -98,8 +99,18 @@ model Standing {
   @@unique([playerId, tournamentId, roundNumber])
 }
 
+model TournamentRoundRecovery {
+  id           String @id @default(cuid())
+  tournamentId String @unique
+  roundNumber  Int
+  data         String
+  baseline     String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+}
+
 model TournamentSnapshot {
-  id           String     @id @default(cuid())
+  sequence     Int        @id @default(autoincrement())
+  id           String     @unique @default(cuid())
   tournamentId String
   reason       String
   roundNumber  Int?
@@ -107,7 +118,7 @@ model TournamentSnapshot {
   createdAt    DateTime   @default(now())
   tournament   Tournament @relation(fields: [tournamentId], references: [id])
 
-  @@index([tournamentId, createdAt])
+  @@index([tournamentId, sequence])
 }
 
 model PlayoffSeed {

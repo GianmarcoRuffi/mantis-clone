@@ -12,6 +12,7 @@ import {
   dropPlayer,
   enrollPlayer,
   repairCurrentRound,
+  recoverUndoneRound,
   removeEnrollment,
   reopenTournament,
   restoreLatestCheckpoint,
@@ -45,6 +46,8 @@ function tournamentStatusMessage(status?: string) {
         className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
         text: 'Nuovo giocatore creato e iscritto correttamente.',
       }
+    case 'enrollment-closed':
+      return { text: 'Le iscrizioni al torneo sono chiuse.' }
     case 'invalid-ude-id':
       return { text: INVALID_UDE_ID_MESSAGE }
     case 'enrollment-removed':
@@ -149,8 +152,9 @@ export default async function TournamentDetailPage({
           { id: 'asc' },
         ],
       },
+      roundRecovery: { select: { id: true } },
       snapshots: {
-        orderBy: { createdAt: 'desc' },
+        orderBy: { sequence: 'desc' },
         take: 8,
       },
       standings: {
@@ -235,7 +239,11 @@ export default async function TournamentDetailPage({
         })
       : []
 
+  const frozen = t.playoffSeeds.length > 0
+  const latest = t.snapshots[0]
+  const canUndo = latest && (!frozen || ['BEFORE_PLAYOFF_RESULT', 'BEFORE_PLAYOFF_ADVANCE', 'BEFORE_CLOSE_TOURNAMENT', 'BEFORE_REOPEN_TOURNAMENT'].includes(latest.reason))
   const editable =
+    !frozen &&
     t.progress === TOURN_PROGRESS.ACTIVE &&
     isViewingCurrentRound &&
     t.currentRound > 0 &&
@@ -286,21 +294,26 @@ export default async function TournamentDetailPage({
             Altre azioni
           </summary>
           <div className="absolute right-0 z-20 mt-2 max-h-[60dvh] w-72 max-w-[calc(100vw-2rem)] space-y-3 overflow-auto rounded border bg-white p-4 shadow-lg">
-            {t.snapshots.length > 0 && (
-              <form action={restoreLatestCheckpoint.bind(null, t.id)}>
+            {canUndo && (
+              <form action={restoreLatestCheckpoint.bind(null, t.id, latest.id)}>
                 <button className="text-sm underline">
                   Annulla ultima azione
                 </button>
               </form>
             )}
-            {t.currentRound > 0 && (
-              <form action={undoLastRound.bind(null, t.id)}>
+            {t.currentRound > 0 && !frozen && (
+              <form action={undoLastRound.bind(null, t.id, t.currentRound, latest?.id ?? null)}>
                 <ConfirmSubmitButton
                   confirmMessage="Annullare l'ultimo round e ripristinare la situazione precedente?"
                   className="text-sm underline"
                 >
                   Annulla ultimo round
                 </ConfirmSubmitButton>
+              </form>
+            )}
+            {t.roundRecovery && !frozen && (
+              <form action={recoverUndoneRound.bind(null, t.id, t.roundRecovery.id)}>
+                <button className="text-sm underline">Ripristina round annullato</button>
               </form>
             )}
             <form action={deleteTournament.bind(null, t.id)}>
@@ -360,7 +373,7 @@ export default async function TournamentDetailPage({
           message={statusText}
           tone={[
             'round-incomplete', 'round-stale', 'round-repaired', 'manual-pairing-stale',
-            'manual-pairing-invalid', 'player-already-enrolled', 'manual-pairing-cancelled', 'invalid-ude-id',
+            'manual-pairing-invalid', 'player-already-enrolled', 'manual-pairing-cancelled', 'invalid-ude-id', 'enrollment-closed',
           ].includes(searchParams?.status ?? '') ? 'warning' : 'success'}
         />
       )}
@@ -487,7 +500,7 @@ export default async function TournamentDetailPage({
                       Rimuovi
                     </button>
                   </form>
-                ) : t.progress === TOURN_PROGRESS.ACTIVE ? (
+                ) : t.progress === TOURN_PROGRESS.ACTIVE && !frozen ? (
                   enrollment.dropped ? (
                     <form
                       action={restorePlayer.bind(
@@ -541,6 +554,7 @@ export default async function TournamentDetailPage({
           standingsRound={displayStandingsRound}
           editable={editable}
           currentRoundFinalized={currentRoundFinalized}
+          swissFrozen={frozen}
           resultsEditable={t.progress === TOURN_PROGRESS.ACTIVE && t.playoffSeeds.length === 0}
           active={t.progress === TOURN_PROGRESS.ACTIVE}
           canAdvance={canAdvance}
@@ -552,7 +566,7 @@ export default async function TournamentDetailPage({
           initialView={searchParams?.view ?? 'pairings'}
           extraActions={
             editable && (
-              <form action={repairCurrentRound.bind(null, t.id)}>
+              <form action={repairCurrentRound.bind(null, t.id, t.currentRound, latest?.id ?? null)}>
                 <ConfirmSubmitButton
                   confirmMessage="Rigenerare gli abbinamenti? Le modifiche del round corrente saranno annullate."
                   className="rounded border px-3 py-1.5 text-sm"
