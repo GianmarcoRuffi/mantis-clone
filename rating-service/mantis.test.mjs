@@ -1,0 +1,159 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  writeFileSync,
+  mkdtempSync,
+  cpSync,
+  symlinkSync,
+  rmSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { execFileSync, spawn } from 'node:child_process'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { PrismaClient } from '@prisma/client'
+import { chromium } from 'playwright'
+import { fixture } from './fixture.mjs'
+
+test('chiusura offline, risposta persa, retry e rettifica', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'mantis-rating-'))
+  const env = {
+    ...process.env,
+    DATABASE_URL: 'file:' + path.join(dir, 'test.db'),
+    NEXT_TELEMETRY_DISABLED: '1',
+    RATING_TOKEN: process.env.MANTIS_RATING_EMULATOR_URL ? 'fixture' : 'test',
+  }
+  const emulator = process.env.MANTIS_RATING_EMULATOR_URL
+  if (
+    emulator &&
+    !['127.0.0.1', 'localhost'].includes(new URL(emulator).hostname)
+  )
+    throw Error('Usare un emulatore locale dedicato ai test')
+  const league = emulator
+    ? {
+        fetch: (req) =>
+          fetch(
+            new URL(
+              new URL(req.url).pathname + new URL(req.url).search,
+              emulator,
+            ),
+            req,
+          ),
+      }
+    : fixture()
+  let posts = 0
+  const service = createServer(async (req, res) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const response = await league.fetch(
+      new Request('http://local' + req.url, {
+        method: req.method,
+        headers: req.headers,
+        body: chunks.length ? Buffer.concat(chunks) : undefined,
+      }),
+    )
+    if (req.method === 'POST' && ++posts === 1) {
+      res.destroy()
+      return
+    }
+    res.writeHead(response.status, {'content-type':response.headers.get('content-type')||'application/json'})
+    res.end(await response.text())
+  })
+  let server, db, browser
+  try {
+    service.listen(0, '127.0.0.1')
+    await once(service, 'listening')
+    env.RATING_SERVICE_URL = 'http://127.0.0.1:' + service.address().port
+    for (const item of [
+      'package.json',
+      'src',
+      'next.config.mjs',
+      'tsconfig.json',
+      'prisma/schema.prisma',
+      'prisma/migrations',
+    ])
+      cpSync(item, path.join(dir, item), { recursive: true })
+    symlinkSync(path.resolve('node_modules'), path.join(dir, 'node_modules'))
+    writeFileSync(path.join(dir, 'test.db'), '')
+    execFileSync(
+      path.resolve('node_modules/.bin/prisma'),
+      ['migrate', 'deploy'],
+      { cwd: dir, env, stdio: 'pipe' },
+    )
+    db = new PrismaClient({ datasourceUrl: env.DATABASE_URL })
+    const players = []
+    for (const firstName of ['Ada', 'Rita'])
+      players.push(
+        await db.player.create({ data: { firstName, lastName: 'Fixture' } }),
+      )
+    const [a, b] = players.map((p) => p.id)
+    const t = await db.tournament.create({
+      data: {
+        name: 'Torneo prova',
+        currentRound: 1,
+        roundCount: 1,
+        ratingTier: 'Local',
+        enrollments: { create: [{ playerId: a }, { playerId: b }] },
+        matches: {
+          create: {
+            roundNumber: 1,
+            tableNumber: 1,
+            player1Id: a,
+            player2Id: b,
+            result: 'P1_WIN',
+            gamesWon1: 1,
+          },
+        },
+      },
+    })
+    const port = createServer()
+    port.listen(0, '127.0.0.1')
+    await once(port, 'listening')
+    const base = 'http://127.0.0.1:' + port.address().port
+    await new Promise((resolve) => port.close(resolve))
+    server = spawn(
+      path.resolve('node_modules/.bin/next'),
+      ['dev', '-p', new URL(base).port, '-H', '127.0.0.1'],
+      { cwd: dir, env, detached: true, stdio: 'ignore' },
+    )
+    let ready = false
+    for (let i = 0; i < 120 && !ready; i++) {
+      try {
+        ready = (await fetch(base)).ok
+      } catch {}
+      if (!ready) await new Promise((r) => setTimeout(r, 250))
+    }
+    assert.ok(ready)
+    browser = await chromium.launch()
+    const page = await browser.newPage()
+    page.on('dialog', (d) => d.accept())
+    await page.goto(base + '/tournaments/' + t.id + '?tab=tournament')
+    const button = (name) => page.getByRole('button', { name, exact: true })
+    await button('Chiudi Torneo').click()
+    const publish = button('Invia risultati torneo alla classifica generale')
+    await publish.waitFor()
+    assert.equal(posts, 0)
+    await publish.click()
+    await button('Riprova invio').click()
+    await page.getByText('Ricevuta · revisione 1').waitFor()
+    assert.equal(posts, 2)
+    await button('Riapri Torneo').click()
+    await button('Chiudi Torneo').click()
+    await page.getByLabel('Categoria').selectOption('Finale')
+    await button('Invia rettifica alla classifica generale').click()
+    await page.getByText('Ricevuta · revisione 2').waitFor()
+    await page.goto(env.RATING_SERVICE_URL)
+    await page.getByText('2515').waitFor()
+  } finally {
+    await browser?.close()
+    if (server?.pid) {
+      process.kill(-server.pid, 'SIGTERM')
+      await once(server, 'exit')
+    }
+    await db?.$disconnect()
+    service.closeAllConnections()
+    service.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

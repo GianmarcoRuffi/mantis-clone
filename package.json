@@ -23,7 +23,8 @@
     "legacy:reference": "node --import tsx scripts/legacy-reference.ts",
     "test:legacy:tools": "python3 -B tests/legacy/adapter.test.py && node --import tsx --test tests/legacy/support.test.ts",
     "test:legacy": "node --import tsx scripts/test-legacy.ts",
-    "test:legacy:ui": "node --import tsx scripts/run-legacy-ui.ts"
+    "test:legacy:ui": "node --import tsx scripts/run-legacy-ui.ts",
+    "test:rating": "node --experimental-strip-types --test rating-service/*.test.mjs"
   },
   "dependencies": {
     "next": "^14.2.0",

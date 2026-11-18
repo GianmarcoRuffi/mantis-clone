@@ -585,7 +585,7 @@ export async function reopenTournament(tournamentId: string) {
   const round = await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
 
-    if (!tournament || tournament.progress !== TOURN_PROGRESS.FINISHED) {
+    if (!tournament || tournament.ratingPending || tournament.progress !== TOURN_PROGRESS.FINISHED) {
       return null
     }
 
@@ -609,6 +609,7 @@ export async function reopenTournament(tournamentId: string) {
 
 export async function restoreLatestCheckpoint(tournamentId: string, expectedCheckpoint: string) {
   await prisma.$transaction(async tx => {
+    if (await tx.tournament.count({ where: { id: tournamentId, ratingPending: { not: null } } })) return
     const snapshot = await findLatestTournamentSnapshot(tournamentId, tx)
     if (!snapshot || snapshot.id !== expectedCheckpoint) return
     if (await hasTop8(tx, tournamentId) &&
@@ -1025,6 +1026,15 @@ export async function deletePlayer(formData: FormData) {
       new Set(impactedTournaments.map((tournament) => tournament.id))
     )
 
+    if (
+      await tx.tournament.count({
+        where: {
+          id: { in: impactedTournamentIds },
+          OR: [{ ratingRevision: { gt: 0 } }, { ratingPending: { not: null } }],
+        },
+      })
+    )
+      redirect('/players?status=player-active-tournament')
     if (await tx.playoffSeed.count({ where: { OR: [{ playerId }, { tournamentId: { in: impactedTournamentIds } }] } })) {
       redirect('/players?status=player-active-tournament')
     }
@@ -1102,7 +1112,13 @@ export async function createTournament(formData: FormData) {
   const roundCount = parseInt(formData.get('roundCount') as string)
 
   const t = await prisma.tournament.create({
-    data: { name, type, format, gameId, roundCount: Number.isSafeInteger(roundCount) && roundCount > 0 ? roundCount : 4, roundCountMode: formData.get('roundCountMode') === 'MANUAL' ? 'MANUAL' : 'AUTO' },
+    data: {
+      name, type, format, gameId,
+      ratingTier: String(formData.get('ratingTier') || 'Local'),
+      date: formData.get('playedAt') ? new Date(String(formData.get('playedAt'))) : undefined,
+      roundCount: Number.isSafeInteger(roundCount) && roundCount > 0 ? roundCount : 4,
+      roundCountMode: formData.get('roundCountMode') === 'MANUAL' ? 'MANUAL' : 'AUTO',
+    },
   })
 
   redirect('/tournaments/' + t.id)
@@ -1114,6 +1130,19 @@ export async function deleteTournament(tournamentId: string) {
   }
 
   await prisma.$transaction(async (tx) => {
+    if (
+      await tx.tournament.count({
+        where: {
+          id: tournamentId,
+          OR: [{ ratingRevision: { gt: 0 } }, { ratingPending: { not: null } }],
+        },
+      })
+    )
+      redirect(
+        tournamentPathWithParams(tournamentId, {
+          status: 'rating-Torneo pubblicato, eliminazione bloccata',
+        }),
+      )
     await tx.tournamentSnapshot.deleteMany({
       where: { tournamentId },
     })

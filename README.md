@@ -155,3 +155,42 @@ singole fasi. La chiusura di un torneo con playoff richiede il campione.
 Dopo l'aggiornamento applicare le migrazioni e rigenerare Prisma:
 `npx prisma migrate deploy` e `npm run db:generate`.
 Per la copia di test: `DATABASE_URL=file:./test.db npx prisma migrate deploy`.
+
+## Classifica generale
+
+Il servizio in `rating-service` espone la pagina pubblica e registra gli invii
+Yu-Gi-Oh! in un Durable Object SQLite. Per provarlo con Wrangler 4, eseguire
+`npx wrangler@4 dev` da quella directory. Configurare il segreto `ORGANIZERS`
+come oggetto JSON che associa ogni organizzatore a un token distinto. In locale
+usare un file privato `.dev.vars`. Sul server usare `wrangler secret put ORGANIZERS`.
+Per pubblicare il Worker eseguire `wrangler deploy` nella stessa directory.
+
+In Mantis impostare `RATING_SERVICE_URL` e `RATING_TOKEN` nell'ambiente server,
+applicare le migrazioni Prisma e rigenerare il client. Chiudere il torneo,
+verificare data, categoria e identità e confermare l'invio. Per un giocatore
+già registrato presso un altro organizzatore, riportare il suo ID di circuito
+prima della conferma. Dopo una riapertura la classifica cambia soltanto al nuovo
+invio. Un errore di rete permette di riprovare con gli stessi risultati.
+
+Test del motore con `npm run test:rules`. Test del servizio e del browser con
+`npm run test:rating` (Node 22.13+ e Chromium Playwright).
+Per ripetere anche il percorso completo con il runtime Cloudflare, avviare
+Wrangler con storage locale temporaneo dedicato e un token di prova `fixture`,
+poi eseguire `MANTIS_RATING_EMULATOR_URL=http://127.0.0.1:8787 npm run test:rating`.
+
+### Aggiungere un organizzatore al circuito
+
+Sul PC amministrativo la mappa dei token è conservata nel file privato
+`~/.local/share/mantis/cloudflare/organizers.json` (permessi 600).
+Aggiungere una voce con un identificatore stabile e un token casuale generato
+da un gestore di password. Conservare le voci esistenti, perché Cloudflare
+sostituisce il valore completo del segreto. Dalla directory `rating-service`,
+con Wrangler autenticato nell’account del circuito, sincronizzare la mappa:
+
+```bash
+npx wrangler@4 secret put ORGANIZERS < "$HOME/.local/share/mantis/cloudflare/organizers.json"
+```
+
+Comunicare al nuovo organizzatore il suo token tramite un canale privato.
+Nella sua installazione configurare `RATING_TOKEN` e assegnare a
+`RATING_SERVICE_URL` il valore `https://mantis-classifica.mantis-circuito.workers.dev`.

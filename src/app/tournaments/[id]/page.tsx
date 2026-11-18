@@ -1,3 +1,5 @@
+import { publishRating } from '@/lib/publish-rating'
+import { tiers } from '@/lib/rating'
 import { randomUUID } from 'node:crypto'
 import Link from 'next/link'
 import { automaticRounds } from '@/lib/tournament-rules'
@@ -294,7 +296,7 @@ export default async function TournamentDetailPage({
             Altre azioni
           </summary>
           <div className="absolute right-0 z-20 mt-2 max-h-[60dvh] w-72 max-w-[calc(100vw-2rem)] space-y-3 overflow-auto rounded border bg-white p-4 shadow-lg">
-            {canUndo && (
+            {canUndo && !t.ratingPending && (
               <form action={restoreLatestCheckpoint.bind(null, t.id, latest.id)}>
                 <button className="text-sm underline">
                   Annulla ultima azione
@@ -340,6 +342,82 @@ export default async function TournamentDetailPage({
           </div>
         </details>
       </header>
+      {t.gameId === 1 && t.progress === 'FINISHED' && (
+        <form
+          action={publishRating.bind(null, t.id)}
+          className="space-y-2 rounded border p-3"
+        >
+          <h2>Classifica generale</h2>
+          {process.env.RATING_SERVICE_URL && (
+            <a className="underline" href={process.env.RATING_SERVICE_URL}>
+              Consulta la classifica
+            </a>
+          )}
+          <p>
+            {t.enrollments.length} iscritti ·{' '}
+            {t.matches.filter((m) => m.player1Id && m.player2Id && !m.isBye)
+              .length + t.playoffMatches.length}{' '}
+            incontri · {t.matches.filter((m) => m.isBye).length} BYE
+          </p>
+          <fieldset disabled={Boolean(t.ratingPending)}>
+            <label>
+              Categoria{' '}
+              <select required name="tier" defaultValue={t.ratingTier || ''}>
+                <option value="">Seleziona</option>
+                {Object.entries(tiers).map(([name, k]) => (
+                  <option key={name} value={name}>
+                    {name} · K{k}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Data e ora{' '}
+              <input
+                required
+                type="datetime-local"
+                name="date"
+                defaultValue={new Date(
+                  t.date.getTime() - t.date.getTimezoneOffset() * 60000,
+                )
+                  .toISOString()
+                  .slice(0, 16)}
+              />
+            </label>
+            <details>
+              <summary>Collega giocatori con ID di circuito</summary>
+              {t.enrollments.map((e) => (
+                <label className="block" key={e.playerId}>
+                  {e.player.firstName} {e.player.lastName}{' '}
+                  <input
+                    name={'link-' + e.playerId}
+                    placeholder="ID circuito, se già assegnato"
+                  />
+                </label>
+              ))}
+            </details>
+          </fieldset>
+          {t.ratingRevision > 0 && (
+            <p>
+              {t.ratingReceipt ? 'Ricevuta' : 'Classifica online'} · revisione{' '}
+              {t.ratingRevision}
+            </p>
+          )}
+          <ConfirmSubmitButton
+            confirmMessage="Confermare la pubblicazione dei risultati?"
+            className="rounded border px-3 py-1"
+          >
+            {t.ratingPending
+              ? 'Riprova invio'
+              : t.ratingRevision
+                ? 'Invia rettifica alla classifica generale'
+                : 'Invia risultati torneo alla classifica generale'}
+          </ConfirmSubmitButton>
+          {searchParams?.status?.startsWith('rating-') && (
+            <p role="status">{searchParams.status.slice(7)}</p>
+          )}
+        </form>
+      )}
       {t.type === 'SWISS' && <PlayoffPanel tournament={t} />}
       <nav aria-label="Schede torneo" className="flex flex-wrap items-center gap-x-1 gap-y-2 border-b pb-2">
         <Link
@@ -589,7 +667,7 @@ export default async function TournamentDetailPage({
               </form>
             ) : (
               <form action={reopenTournament.bind(null, t.id)}>
-                <button className="rounded border px-3 py-1.5 text-sm">
+                <button disabled={Boolean(t.ratingPending)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-40">
                   Riapri Torneo
                 </button>
               </form>

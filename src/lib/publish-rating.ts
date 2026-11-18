@@ -1,0 +1,131 @@
+'use server'
+import { prisma } from './db'
+import { tiers, ratingMatches } from './rating'
+import { redirect } from 'next/navigation'
+import { isOfficialUdeId } from './ude-id'
+
+export async function publishRating(id: string, form: FormData) {
+  let message = 'Risultati pubblicati.'
+  try {
+    const url = process.env.RATING_SERVICE_URL
+    const token = process.env.RATING_TOKEN
+    if (!url || !token)
+      throw Error('Configurare URL e credenziale della classifica.')
+    const body = await prisma.$transaction(async (tx) => {
+      const t = await tx.tournament.findUniqueOrThrow({
+        where: { id },
+        include: {
+          enrollments: {
+            include: { player: true },
+            orderBy: { playerId: 'asc' },
+          },
+          matches: {
+            orderBy: [
+              { roundNumber: 'asc' },
+              { tableNumber: 'asc' },
+              { id: 'asc' },
+            ],
+          },
+          playoffMatches: {
+            orderBy: [{ stage: 'asc' }, { tableNumber: 'asc' }],
+          },
+        },
+      })
+      if (t.gameId !== 1 || t.progress !== 'FINISHED')
+        throw Error('Chiudere prima il torneo Yu-Gi-Oh!.')
+      if (t.ratingPending) return t.ratingPending
+      const tier = String(form.get('tier'))
+      if (!Object.hasOwn(tiers, tier) || !t.enrollments.length)
+        throw Error('Verificare categoria e iscritti.')
+      const date = new Date(String(form.get('date')))
+      const players = t.enrollments.map(({ player: p }) => ({
+        local: p.id,
+        name: p.firstName + ' ' + p.lastName,
+        official: isOfficialUdeId(p.udeId || '') ? p.udeId : null,
+        link: String(form.get('link-' + p.id) || '').trim(),
+      }))
+      const matches = ratingMatches(t.matches, t.playoffMatches)
+      const payload = {
+        version: 1,
+        id,
+        tier,
+        date: date.toISOString(),
+        players,
+        matches,
+        base: t.ratingRevision,
+      }
+      if (
+        t.ratingReceipt &&
+        JSON.stringify({
+          ...JSON.parse(t.ratingReceipt),
+          base: t.ratingRevision,
+        }) === JSON.stringify(payload)
+      )
+        return null
+      const data = JSON.stringify(payload)
+      await tx.tournament.update({
+        where: { id },
+        data: { ratingTier: tier, date, ratingPending: data },
+      })
+      return data
+    })
+    if (body) {
+      const res = await fetch(new URL('/tournaments', url), {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+        },
+        body,
+        signal: AbortSignal.timeout(20000),
+      })
+      if (res.status === 409) {
+        const { revision } = await res.json()
+        if (
+          Number.isSafeInteger(revision) &&
+          revision > JSON.parse(body).base
+        ) {
+          await prisma.tournament.updateMany({
+            where: { id, ratingPending: body },
+            data: {
+              ratingRevision: revision,
+              ratingReceipt: null,
+              ratingPending: null,
+            },
+          })
+        }
+        throw Error(
+          'La versione online è cambiata. Verificare i risultati prima di confermare una rettifica.',
+        )
+      }
+      if (!res.ok) {
+        if ([401, 403, 422].includes(res.status))
+          await prisma.tournament.updateMany({
+            where: { id, ratingPending: body },
+            data: { ratingPending: null },
+          })
+        throw Error(
+          'Invio rifiutato (' +
+            res.status +
+            '). Verificare dati e credenziali.',
+        )
+      }
+      const { revision } = await res.json()
+      if (revision !== JSON.parse(body).base + 1)
+        throw Error('Ricevuta non valida.')
+      await prisma.tournament.updateMany({
+        where: { id, ratingPending: body },
+        data: {
+          ratingReceipt: body,
+          ratingRevision: revision,
+          ratingPending: null,
+        },
+      })
+    }
+  } catch (e) {
+    message = e instanceof Error ? e.message : 'Invio non riuscito'
+  }
+  redirect(
+    '/tournaments/' + id + '?status=rating-' + encodeURIComponent(message),
+  )
+}

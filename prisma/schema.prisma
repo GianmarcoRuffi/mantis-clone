@@ -29,6 +29,10 @@ model TemporaryUdeSequence {
 }
 
 model Tournament {
+  ratingTier String?
+  ratingRevision Int @default(0)
+  ratingPending String?
+  ratingReceipt String?
   id           String       @id @default(cuid())
   name         String
   type         String       @default("SWISS")
