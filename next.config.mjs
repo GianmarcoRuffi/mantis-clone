@@ -1,4 +1,4 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {};
-
-export default nextConfig;
+export default {
+  serverExternalPackages: ['pdfkit'],
+  outputFileTracingIncludes: {'/tournaments/*/pdf': ['./assets/fonts/**/*', './node_modules/pdfkit/js/data/**/*']},
+}

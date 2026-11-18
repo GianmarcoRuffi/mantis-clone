@@ -1,3 +1,4 @@
+import { requireStaff } from '@/lib/access'
 import { publishRating } from '@/lib/publish-rating'
 import { randomUUID } from 'node:crypto'
 import Link from 'next/link'
@@ -127,19 +128,22 @@ function snapshotReasonLabel(reason: string) {
 }
 
 export default async function TournamentDetailPage({
-  params,
-  searchParams,
+  params: paramsPromise,
+  searchParams: searchParamsPromise,
 }: {
-  params: { id: string }
-  searchParams?: {
+  params: Promise<{ id: string }>
+  searchParams?: Promise<{
     round?: string
     tab?: string
     view?: string
     status?: string
     manualPairing?: string
     sourceMatchId?: string
-  }
+  }>
 }) {
+  const params = await paramsPromise
+  const searchParams = await searchParamsPromise
+  await requireStaff()
   const t = await prisma.tournament.findUnique({
     where: { id: params.id },
     include: {

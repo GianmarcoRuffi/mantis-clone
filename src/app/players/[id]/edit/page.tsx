@@ -1,3 +1,4 @@
+import { requireStaff } from '@/lib/access'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -6,12 +7,15 @@ import { prisma } from '@/lib/db'
 import { INVALID_UDE_ID_MESSAGE, isOfficialUdeId, isTemporaryUdeId, OFFICIAL_UDE_ID_PATTERN, OPTIONAL_UDE_ID_HINT } from '@/lib/ude-id'
 
 export default async function EditPlayerPage({
-  params,
-  searchParams,
+  params: paramsPromise,
+  searchParams: searchParamsPromise,
 }: {
-  params: { id: string }
-  searchParams?: { status?: string }
+  params: Promise<{ id: string }>
+  searchParams?: Promise<{ status?: string }>
 }) {
+  const params = await paramsPromise
+  const searchParams = await searchParamsPromise
+  await requireStaff()
   const player = await prisma.player.findUnique({
     where: { id: params.id },
   })

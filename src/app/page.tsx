@@ -1,9 +1,11 @@
+import { requireStaff } from '@/lib/access'
 import { prisma } from '@/lib/db'
 import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
 
 export default async function Home() {
+  await requireStaff()
   const playerCount = await prisma.player.count()
   const tournamentCount = await prisma.tournament.count()
 

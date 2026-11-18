@@ -1,8 +1,10 @@
+import { requireStaff } from '@/lib/access'
 import { TournamentRatingFields } from '@/components/tournament-rating-fields'
 import { createTournament } from '@/lib/actions'
 import { TOURN_TYPE, TOURN_FORMAT, GAMES } from '@/lib/constants'
 
-export default function NewTournamentPage() {
+export default async function NewTournamentPage() {
+  await requireStaff()
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <h1 className="text-3xl font-bold">Nuovo Torneo</h1>

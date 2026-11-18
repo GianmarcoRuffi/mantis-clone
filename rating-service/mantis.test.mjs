@@ -117,7 +117,7 @@ test('chiusura offline, risposta persa, retry e rettifica', async () => {
     await new Promise((resolve) => port.close(resolve))
     server = spawn(
       path.resolve('node_modules/.bin/next'),
-      ['dev', '-p', new URL(base).port, '-H', '127.0.0.1'],
+      ['dev', '--webpack', '-p', new URL(base).port, '-H', '127.0.0.1'],
       { cwd: dir, env, detached: true, stdio: 'ignore' },
     )
     let ready = false

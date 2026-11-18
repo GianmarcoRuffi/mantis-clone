@@ -1,3 +1,4 @@
+import { requireStaff } from '@/lib/access'
 import { randomUUID } from 'node:crypto'
 import { ConfirmSubmitButton } from '@/components/confirm-submit-button'
 import { StatusToast } from '@/components/status-toast'
@@ -9,10 +10,12 @@ import { ScrollRegion } from '@/components/scroll-region'
 import { paginate, PAGE_SIZE } from '@/lib/pagination'
 
 export default async function TournamentsPage({
-  searchParams,
+  searchParams: searchParamsPromise,
 }: {
-  searchParams?: { status?: string; page?: string }
+  searchParams?: Promise<{ status?: string; page?: string }>
 }) {
+  const searchParams = await searchParamsPromise
+  await requireStaff()
   const status = searchParams?.status
 
   const total = await prisma.tournament.count()

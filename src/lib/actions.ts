@@ -1,4 +1,5 @@
 'use server'
+import { requireStaff } from './access'
 
 import { randomUUID } from 'node:crypto'
 import { automaticRounds } from './tournament-rules'
@@ -256,6 +257,7 @@ async function rebuildStoredStandings(tx: Prisma.TransactionClient, tournamentId
 }
 
 export async function enrollPlayer(formData: FormData) {
+  await requireStaff()
   const playerId = formData.get('playerId')
   const tournamentId = formData.get('tournamentId')
   if (typeof playerId !== 'string' || !playerId || typeof tournamentId !== 'string' || !tournamentId) return
@@ -280,6 +282,7 @@ export async function enrollPlayer(formData: FormData) {
 }
 
 export async function createAndEnrollPlayer(formData: FormData) {
+  await requireStaff()
   const tournamentId = formData.get('tournamentId')?.toString()
   const firstName = formData.get('firstName')?.toString().trim()
   const lastName = formData.get('lastName')?.toString().trim()
@@ -313,6 +316,7 @@ export async function createAndEnrollPlayer(formData: FormData) {
 }
 
 export async function removeEnrollment(playerId: string, tournamentId: string) {
+  await requireStaff()
   const removed = await prisma.$transaction(async tx => {
     const { count } = await tx.enrollment.deleteMany({
       where: { playerId, tournamentId, tournament: { progress: 'ACTIVE', currentRound: 0 } },
@@ -325,6 +329,7 @@ export async function removeEnrollment(playerId: string, tournamentId: string) {
 }
 
 export async function dropPlayer(playerId: string, tournamentId: string) {
+  await requireStaff()
   const round = await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
     if (!tournament || tournament.progress !== 'ACTIVE' || await hasTop8(tx, tournamentId)) return null
@@ -342,6 +347,7 @@ export async function dropPlayer(playerId: string, tournamentId: string) {
 }
 
 export async function restorePlayer(playerId: string, tournamentId: string) {
+  await requireStaff()
   const round = await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
 
@@ -421,6 +427,7 @@ export async function restorePlayer(playerId: string, tournamentId: string) {
 }
 
 export async function startRound(tournamentId: string) {
+  await requireStaff()
   const generated = await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
     if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE ||
@@ -436,6 +443,7 @@ export async function startRound(tournamentId: string) {
 }
 
 export async function advanceRound(tournamentId: string, expectedRound: number) {
+  await requireStaff()
   const outcome = await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
     if (!tournament || !Number.isSafeInteger(expectedRound) || expectedRound !== tournament.currentRound ||
@@ -454,6 +462,7 @@ export async function advanceRound(tournamentId: string, expectedRound: number) 
 }
 
 export async function submitMatchResult(formData: FormData) {
+  await requireStaff()
   const matchId = formData.get('matchId') as string
   const winnerId = formData.get('winnerId') as string
   const tournamentId = formData.get('tournamentId') as string
@@ -505,6 +514,7 @@ export async function submitMatchResult(formData: FormData) {
 }
 
 export async function endRound(tournamentId: string) {
+  await requireStaff()
   await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
     if (!tournament || tournament.progress !== 'ACTIVE' || tournament.currentRound === 0 ||
@@ -517,6 +527,7 @@ export async function endRound(tournamentId: string) {
 }
 
 export async function undoLastRound(tournamentId: string, expectedRound: number, expectedCheckpoint: string | null) {
+  await requireStaff()
   await prisma.$transaction(async tx => {
     const before = await captureTournament(tournamentId, tx)
     const latest = await findLatestTournamentSnapshot(tournamentId, tx)
@@ -549,6 +560,7 @@ async function rewindRound(tournamentId: string, round: number, tx: Prisma.Trans
 }
 
 export async function recoverUndoneRound(tournamentId: string, recoveryId: string) {
+  await requireStaff()
   await prisma.$transaction(async tx => {
     const recovery = await tx.tournamentRoundRecovery.findUnique({ where: { tournamentId } })
     if (!recovery || recovery.id !== recoveryId || await hasTop8(tx, tournamentId)) return
@@ -560,6 +572,7 @@ export async function recoverUndoneRound(tournamentId: string, recoveryId: strin
 }
 
 export async function closeTournament(tournamentId: string) {
+  await requireStaff()
   const outcome = await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
     if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE) return null
@@ -582,6 +595,7 @@ export async function closeTournament(tournamentId: string) {
 }
 
 export async function reopenTournament(tournamentId: string) {
+  await requireStaff()
   const round = await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
 
@@ -608,6 +622,7 @@ export async function reopenTournament(tournamentId: string) {
 }
 
 export async function restoreLatestCheckpoint(tournamentId: string, expectedCheckpoint: string) {
+  await requireStaff()
   await prisma.$transaction(async tx => {
     if (await tx.tournament.count({ where: { id: tournamentId, ratingPending: { not: null } } })) return
     const snapshot = await findLatestTournamentSnapshot(tournamentId, tx)
@@ -621,6 +636,7 @@ export async function restoreLatestCheckpoint(tournamentId: string, expectedChec
 }
 
 export async function cancelManualPairing(tournamentId: string) {
+  await requireStaff()
   const round = await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
     if (!tournament || tournament.progress !== 'ACTIVE' || await hasTop8(tx, tournamentId)) return null
@@ -638,6 +654,7 @@ export async function cancelManualPairing(tournamentId: string) {
 }
 
 export async function repairCurrentRound(tournamentId: string, expectedRound: number, expectedCheckpoint: string | null) {
+  await requireStaff()
   const regenerated = await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
     const latest = await findLatestTournamentSnapshot(tournamentId, tx)
@@ -655,6 +672,7 @@ export async function repairCurrentRound(tournamentId: string, expectedRound: nu
 }
 
 export async function saveManualPairings(formData: FormData) {
+  await requireStaff()
   const tournamentId = String(formData.get('tournamentId') ?? '')
   const round = Number(formData.get('round'))
   const baseline = String(formData.get('baseline') ?? '')
@@ -717,6 +735,7 @@ export async function saveManualPairings(formData: FormData) {
 }
 
 export async function splitManualPairing(matchId: string, tournamentId: string) {
+  await requireStaff()
   const round = await prisma.$transaction(async tx => {
     if (await hasTop8(tx, tournamentId)) return null
     const tournament = await getTournamentState(tournamentId, tx)
@@ -782,6 +801,7 @@ export async function splitManualPairing(matchId: string, tournamentId: string) 
 }
 
 export async function createManualPairing(formData: FormData) {
+  await requireStaff()
   const tournamentId = formData.get('tournamentId') as string
   const player1Id = formData.get('player1Id') as string
   const player2Id = formData.get('player2Id') as string
@@ -857,6 +877,7 @@ export async function createManualPairing(formData: FormData) {
 }
 
 export async function assignManualBye(formData: FormData) {
+  await requireStaff()
   const tournamentId = formData.get('tournamentId') as string
   const playerId = formData.get('playerId') as string
 
@@ -922,6 +943,7 @@ export async function assignManualBye(formData: FormData) {
 }
 
 export async function createPlayer(formData: FormData) {
+  await requireStaff()
   const firstName = formData.get('firstName')?.toString().trim()
   const lastName = formData.get('lastName')?.toString().trim()
   const udeId = formData.get('udeId')?.toString().trim() ?? ''
@@ -937,6 +959,7 @@ export async function createPlayer(formData: FormData) {
 }
 
 export async function updatePlayer(formData: FormData) {
+  await requireStaff()
   const playerId = formData.get('playerId')?.toString()
   const firstName = formData.get('firstName')?.toString().trim()
   const lastName = formData.get('lastName')?.toString().trim()
@@ -958,6 +981,7 @@ export async function updatePlayer(formData: FormData) {
 }
 
 export async function deletePlayer(formData: FormData) {
+  await requireStaff()
   const playerId = formData.get('playerId')?.toString()
 
   if (!playerId) {
@@ -1076,13 +1100,11 @@ export async function deletePlayer(formData: FormData) {
       })
     }
 
-    await tx.$executeRaw`
-      DELETE FROM "TournamentRoundRecovery"
-      WHERE EXISTS (
-        SELECT 1 FROM json_each("TournamentRoundRecovery"."data", '$.enrollments')
-        WHERE json_extract(value, '$.playerId') = ${playerId}
-      )
-    `
+    const recoveries = await tx.tournamentRoundRecovery.findMany({select: {id: true, data: true}})
+    const affected = recoveries.filter(row => JSON.parse(row.data).enrollments.some(
+      (enrollment: { playerId: string }) => enrollment.playerId === playerId
+    ))
+    await tx.tournamentRoundRecovery.deleteMany({where: {id: {in: affected.map(row => row.id)}}})
 
     await tx.player.delete({
       where: { id: playerId },
@@ -1105,6 +1127,7 @@ export async function deletePlayer(formData: FormData) {
 }
 
 export async function createTournament(formData: FormData) {
+  await requireStaff()
   const name = formData.get('name') as string
   const type = formData.get('type') as string
   const format = formData.get('format') as string
@@ -1125,6 +1148,7 @@ export async function createTournament(formData: FormData) {
 }
 
 export async function deleteTournament(tournamentId: string) {
+  await requireStaff()
   if (!tournamentId) {
     return
   }
@@ -1169,6 +1193,7 @@ export async function deleteTournament(tournamentId: string) {
 }
 
 export async function finalizeSwiss(tournamentId: string) {
+  await requireStaff()
   await prisma.$transaction(async tx => {
     const t = await getTournamentState(tournamentId, tx)
     if (!t || t.progress !== 'ACTIVE' || t.swissFinalized || t.currentRound !== t.roundCount || await hasTop8(tx, tournamentId) || !await finalizeRound(tx, t)) return
@@ -1180,6 +1205,7 @@ export async function finalizeSwiss(tournamentId: string) {
 }
 
 export async function generateTop8(tournamentId: string) {
+  await requireStaff()
   const { quarterfinalSeeds } = await import('./tournament-rules')
   await prisma.$transaction(async tx => {
     const t = await getTournamentState(tournamentId, tx)
@@ -1195,6 +1221,7 @@ export async function generateTop8(tournamentId: string) {
 }
 
 export async function cancelTop8(tournamentId: string) {
+  await requireStaff()
   await prisma.$transaction(async tx => {
     const t = await getTournamentState(tournamentId, tx)
     if (!t || t.progress !== 'ACTIVE' || !await hasTop8(tx, tournamentId)) return
@@ -1207,6 +1234,7 @@ export async function cancelTop8(tournamentId: string) {
 }
 
 export async function savePlayoffResult(form: FormData) {
+  await requireStaff()
   const tournamentId = String(form.get('tournamentId') ?? '')
   await prisma.$transaction(async tx => {
     const t = await getTournamentState(tournamentId, tx)
@@ -1223,6 +1251,7 @@ export async function savePlayoffResult(form: FormData) {
 }
 
 export async function advancePlayoff(tournamentId: string, stage: number) {
+  await requireStaff()
   const { nextPlayoffPairs } = await import('./tournament-rules')
   await prisma.$transaction(async tx => {
     const t = await getTournamentState(tournamentId, tx)
@@ -1237,6 +1266,7 @@ export async function advancePlayoff(tournamentId: string, stage: number) {
 }
 
 export async function configureRounds(form: FormData) {
+  await requireStaff()
   const tournamentId = String(form.get('tournamentId') ?? '')
   const mode = form.get('roundCountMode')
   const roundCount = Number(form.get('roundCount'))

@@ -204,3 +204,44 @@ npx wrangler@4 secret put ORGANIZERS < "$HOME/.local/share/mantis/cloudflare/org
 Comunicare al nuovo organizzatore il suo token tramite un canale privato.
 Nella sua installazione configurare `RATING_TOKEN` e assegnare a
 `RATING_SERVICE_URL` il valore `https://mantis-classifica.mantis-circuito.workers.dev`.
+
+## Gestionale online
+
+Il [gestionale online](https://mantis-gestionale.vercel.app) usa Neon PostgreSQL a Francoforte. Gli organizzatori
+accedono con username e password. L’amministratore gestisce lo staff in
+`/staff`; ogni password iniziale o reimpostata va cambiata in `/account`.
+Il login locale è facoltativo su SQLite. Per provarlo impostare
+`MANTIS_LOGIN=required`, applicare le migrazioni e usare
+`npx tsx scripts/bootstrap-admin.ts` sul database di prova.
+
+Lo schema di riferimento è `prisma/schema.prisma`. Dopo una modifica,
+rigenerare la variante cloud con `node scripts/cloud-schema.mjs` e preparare
+le migrazioni per entrambi i provider. Sul database PostgreSQL applicare
+`npx prisma migrate deploy --schema prisma/postgres/schema.prisma`.
+Per pubblicare dal progetto collegato usare `scripts/deploy-online.sh`.
+Il comando prepara una directory temporanea con i soli file applicativi.
+
+Sul PC amministrativo i parametri Neon sono nel file privato
+`~/.local/share/mantis/online/production.env`. Con le variabili esportate e i
+client PostgreSQL 18 nel PATH, da questa directory. Sul PC amministrativo sono
+già disponibili con questa configurazione Bash:
+
+```bash
+set -a
+source "$HOME/.local/share/mantis/online/production.env"
+set +a
+export PATH="$HOME/.local/share/mantis/online/pg-tools/usr/lib/postgresql/18/bin:$PATH"
+export LD_LIBRARY_PATH="$HOME/.local/share/mantis/online/pg-tools/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+```
+
+
+- `python3 scripts/import-online.py` confronta le identità dei 373 giocatori Access con SQLite e importa le corrispondenze nel database configurato.
+- `python3 scripts/backup-online.py /percorso/nuovo.dump` crea una copia privata con dati, hash delle password dello staff e schema.
+- Per verificare il ripristino, impostare le variabili standard PGHOST, PGUSER,
+  PGPASSWORD e PGSSLMODE per l’istanza di prova, creare un database vuoto e
+  usare `pg_restore --exit-on-error --no-owner --no-acl -d nome_database nuovo.dump`.
+  Confrontare anagrafica, identificativi e conteggi dei tornei con l’origine.
+
+Il primo accesso admin è conservato sul PC amministrativo nel file privato
+`~/.local/share/mantis/online/admin-iniziale.txt`. Il backup di lancio è
+`~/.local/share/mantis/online/lancio.dump`.

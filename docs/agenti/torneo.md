@@ -12,3 +12,7 @@ La pagina di dettaglio collega i componenti alle server action. Per seguire un c
 I playoff hanno incontri propri e conservano la classifica Swiss. La chiusura del torneo finalizza i risultati locali. I comandi di chiusura e riapertura sono nella [barra dei PDF del torneo](../../src/app/tournaments/%5Bid%5D/page.tsx). Per l’invio dopo la chiusura consulta la [scheda rating](rating.md).
 
 Con il campo UDE vuoto, sia `createPlayer` sia `createAndEnrollPlayer` passano `NULL` a SQLite. I trigger nella [migrazione degli ID temporanei](../../prisma/migrations/20261118170000_random_circuit_ude_ids/migration.sql) estraggono un codice casuale nel formato del circuito e verificano che sia libero durante la scrittura. [ude-id.ts](../../src/lib/ude-id.ts) riconosce anche il formato locale precedente per modifica e importazione.
+
+In produzione il gestionale usa PostgreSQL con sessioni dello staff. La
+migrazione cloud in `prisma/postgres/migrations` assegna i codici temporanei.
+La procedura di rilascio e backup è nel [README](../../README.md#gestionale-online).

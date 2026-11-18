@@ -9,3 +9,5 @@ Il [componente dei campi del torneo](../../src/components/tournament-rating-fiel
 **Verifica mirata.** Da `mantis-clone/`, esegui `node --import tsx --test tests/rating.test.ts` per le regole. Usa `npm run test:rating` per servizio, identità, retry e browser. Il test della pagina pubblica copre anche ricerca, navigazione, stati vuoti ed errore di rete a 320 px. Il README descrive il collaudo su un emulatore dedicato.
 
 **Hosting e accessi.** Il binding `LEAGUE` e le migrazioni cloud sono in [wrangler.toml](../../rating-service/wrangler.toml). Prisma gestisce il database locale. URL pubblico, configurazione degli organizzatori e gestione del segreto sono nella [procedura operativa](../../README.md#classifica-generale). Usa fixture sintetiche per gli invii di prova.
+
+Il gestionale ospitato su Vercel usa le stesse credenziali del circuito come segreti di produzione. La server action richiede l’accesso staff prima di preparare l’invio.

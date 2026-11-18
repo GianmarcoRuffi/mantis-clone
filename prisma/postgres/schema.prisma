@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Player {
+  id          String       @id @default(cuid())
+  firstName   String
+  lastName    String
+  udeId       String?
+  /// Original temporary code used to match players on reimport.
+  legacyUdeId String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  enrollments Enrollment[]
+  matchesP1   Match[]      @relation("Player1Matches")
+  matchesP2   Match[]      @relation("Player2Matches")
+  standings   Standing[]
+}
+
+model Tournament {
+  ratingTier String?
+  ratingRevision Int @default(0)
+  ratingPending String?
+  ratingReceipt String?
+  id           String       @id @default(cuid())
+  name         String
+  type         String       @default("SWISS")
+  format       String       @default("CONSTRUCTED")
+  gameId       Int          @default(1)
+  roundCount   Int          @default(4)
+  roundCountMode String @default("MANUAL")
+  swissFinalized Boolean @default(false)
+  playoffSeeds PlayoffSeed[]
+  playoffMatches PlayoffMatch[]
+  currentRound Int          @default(0)
+  progress     String       @default("ACTIVE")
+  date         DateTime     @default(now())
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  enrollments  Enrollment[]
+  matches      Match[]
+  snapshots    TournamentSnapshot[]
+  roundRecovery TournamentRoundRecovery?
+  standings    Standing[]
+}
+
+model Enrollment {
+  id           String     @id @default(cuid())
+  playerId     String
+  tournamentId String
+  dropped      Boolean    @default(false)
+  droppedRound Int?
+  player       Player     @relation(fields: [playerId], references: [id])
+  tournament   Tournament @relation(fields: [tournamentId], references: [id])
+
+  @@unique([playerId, tournamentId])
+}
+
+model Match {
+  id           String     @id @default(cuid())
+  tournamentId String
+  roundNumber  Int
+  tableNumber  Int?
+  player1Id    String?
+  player2Id    String?
+  result       String     @default("PENDING")
+  gamesWon1    Int        @default(0)
+  gamesWon2    Int        @default(0)
+  isBye        Boolean    @default(false)
+  isManual     Boolean    @default(false)
+  tournament   Tournament @relation(fields: [tournamentId], references: [id])
+  player1      Player?    @relation("Player1Matches", fields: [player1Id], references: [id])
+  player2      Player?    @relation("Player2Matches", fields: [player2Id], references: [id])
+}
+
+model Standing {
+  id           String     @id @default(cuid())
+  playerId     String
+  tournamentId String
+  roundNumber  Int
+  matchPoints  Int        @default(0)
+  tiebreaker1  Int        @default(0)
+  tiebreaker2  Int        @default(0)
+  tiebreaker3  Int        @default(0)
+  gamesWon     Int        @default(0)
+  gamesLost    Int        @default(0)
+  gamesDrawn    Int        @default(0)
+  rank         Int?
+  player       Player     @relation(fields: [playerId], references: [id])
+  tournament   Tournament @relation(fields: [tournamentId], references: [id])
+
+  @@unique([playerId, tournamentId, roundNumber])
+}
+
+model TournamentRoundRecovery {
+  id           String @id @default(cuid())
+  tournamentId String @unique
+  roundNumber  Int
+  data         String
+  baseline     String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+}
+
+model TournamentSnapshot {
+  sequence     Int        @id @default(autoincrement())
+  id           String     @unique @default(cuid())
+  tournamentId String
+  reason       String
+  roundNumber  Int?
+  data         String
+  createdAt    DateTime   @default(now())
+  tournament   Tournament @relation(fields: [tournamentId], references: [id])
+
+  @@index([tournamentId, sequence])
+}
+
+model PlayoffSeed {
+  id String @id @default(cuid())
+  tournamentId String
+  playerId String
+  seed Int
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  @@unique([tournamentId, seed])
+  @@unique([tournamentId, playerId])
+}
+model PlayoffMatch {
+  id String @id @default(cuid())
+  tournamentId String
+  stage Int
+  tableNumber Int
+  player1Id String
+  player2Id String
+  winnerId String?
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  @@unique([tournamentId, stage, tableNumber])
+}
+
+model StaffUser {
+  id String @id @default(cuid())
+  username String @unique
+  passwordHash String
+  role String @default("STAFF")
+  active Boolean @default(true)
+  mustChange Boolean @default(true)
+  sessions StaffSession[]
+}
+
+model StaffSession {
+  hash String @id
+  userId String
+  expires DateTime
+  user StaffUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model LoginWindow {
+  key String @id
+  attempts Int
+  until DateTime
+}

@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import { currentStaff } from '@/lib/access'
 import './globals.css'
 import Link from 'next/link'
 import Image from 'next/image'
 
-const inter = Inter({ subsets: ['latin'] })
+
 
 export const metadata: Metadata = {
   title: 'Mantis 2.0',
@@ -13,14 +13,15 @@ export const metadata: Metadata = {
   description: 'Tournament management system',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const staff = await currentStaff()
   return (
     <html lang="it">
-      <body className={inter.className}>
+      <body className="font-sans">
         <nav className="bg-mantis-500 text-mantis-950 p-4 shadow-md">
           <div className="container mx-auto flex flex-wrap justify-between items-center gap-3">
             <Link href="/" className="flex items-center gap-2 text-xl font-bold">
@@ -37,6 +38,8 @@ export default function RootLayout({
               <Link href="/players" className="hover:text-mantis-900 hover:underline">
                 Giocatori
               </Link>
+              {staff?.role === 'ADMIN' && <Link href="/staff">Staff</Link>}
+              {staff && <Link href="/account">Account</Link>}
             </div>
           </div>
         </nav>

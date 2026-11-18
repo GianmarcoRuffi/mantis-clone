@@ -1,10 +1,12 @@
 'use server'
+import { requireStaff } from './access'
 import { prisma } from './db'
 import { tiers, ratingMatches } from './rating'
 import { redirect } from 'next/navigation'
 import { isCircuitUdeId, isOfficialUdeId, TEMPORARY_UDE_CONFLICT } from './ude-id'
 
 export async function publishRating(id: string, form: FormData) {
+  await requireStaff()
   let message = 'Risultati pubblicati.'
   try {
     const url = process.env.RATING_SERVICE_URL

@@ -1,7 +1,10 @@
+import { requireStaff } from '@/lib/access'
 import { createPlayer } from '@/lib/actions'
 import { INVALID_UDE_ID_MESSAGE, OFFICIAL_UDE_ID_PATTERN, OPTIONAL_UDE_ID_HINT } from '@/lib/ude-id'
 
-export default function NewPlayerPage({ searchParams }: { searchParams?: { status?: string } }) {
+export default async function NewPlayerPage({ searchParams: searchParamsPromise }: { searchParams?: Promise<{ status?: string }> }) {
+  const searchParams = await searchParamsPromise
+  await requireStaff()
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <h1 className="text-3xl font-bold">Nuovo Giocatore</h1>

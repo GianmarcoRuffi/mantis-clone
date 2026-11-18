@@ -1,3 +1,4 @@
+import { requireStaff } from '@/lib/access'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/db'
 import { calculateStandings } from '@/lib/standings'
@@ -6,7 +7,9 @@ import { createTournamentPdf, type TournamentPdf } from '@/lib/tournament-pdf'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise
+  await requireStaff()
   const kind = request.nextUrl.searchParams.get('type')
   if (kind !== 'pairings' && kind !== 'standings' && kind !== 'playoff') return new Response('Tipo PDF non valido.', { status: 400 })
   const tournament = await prisma.tournament.findUnique({ where: { id: params.id }, include: { enrollments: { include: { player: true } }, matches: true } })
