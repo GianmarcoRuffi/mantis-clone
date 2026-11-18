@@ -4,6 +4,8 @@
 
 **Dove modificare.** [rating.ts](../../src/lib/rating.ts) contiene categorie, formula e selezione degli incontri. Il rating iniziale è 2500. Swiss e Top 8 contribuiscono al rating del circuito. BYE e sconfitte tecniche senza avversario valgono zero. Il Worker assegna ai giocatori senza ID ufficiale un codice casuale con quattro cifre, una lettera e altre quattro cifre. Gli UUID precedenti restano validi per collegare un giocatore esistente. Per la consultazione segui `GET /ratings` e la [pagina pubblica](../../rating-service/page.mjs). Le posizioni globali usano rating, vittorie, nome e ID. Il browser usa `pageSize` per ricevere anche il totale filtrato. Il PDF legge `GET /ratings/export` e carica gli asset preparati da `npm run build:rating-assets`.
 
+Il [componente dei campi del torneo](../../src/components/tournament-rating-fields.tsx) mostra categoria e data sia in creazione sia nel modulo d’invio. Per verificare i valori iniziali, crea un torneo con categoria e data esplicite, chiudilo e controlla che ricompaiano nel modulo della classifica generale.
+
 **Verifica mirata.** Da `mantis-clone/`, esegui `node --import tsx --test tests/rating.test.ts` per le regole. Usa `npm run test:rating` per servizio, identità, retry e browser. Il test della pagina pubblica copre anche ricerca, navigazione, stati vuoti ed errore di rete a 320 px. Il README descrive il collaudo su un emulatore dedicato.
 
 **Hosting e accessi.** Il binding `LEAGUE` e le migrazioni cloud sono in [wrangler.toml](../../rating-service/wrangler.toml). Prisma gestisce il database locale. URL pubblico, configurazione degli organizzatori e gestione del segreto sono nella [procedura operativa](../../README.md#classifica-generale). Usa fixture sintetiche per gli invii di prova.

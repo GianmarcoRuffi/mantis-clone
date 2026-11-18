@@ -1,4 +1,4 @@
-import { tiers } from '@/lib/rating'
+import { TournamentRatingFields } from '@/components/tournament-rating-fields'
 import { createTournament } from '@/lib/actions'
 import { TOURN_TYPE, TOURN_FORMAT, GAMES } from '@/lib/constants'
 
@@ -7,18 +7,8 @@ export default function NewTournamentPage() {
     <div className="max-w-2xl mx-auto space-y-6">
       <h1 className="text-3xl font-bold">Nuovo Torneo</h1>
 
-      <form action={createTournament} className="bg-white p-6 rounded-lg shadow border border-gray-200 space-y-4">
-        <label>
-          Categoria{' '}
-          <select name="ratingTier">
-            {Object.keys(tiers).map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Data e ora di gioco <input type="datetime-local" name="playedAt" />
-        </label>
+      <form action={createTournament} className="bg-white p-4 sm:p-6 rounded-lg shadow border border-gray-200 space-y-4">
+        <TournamentRatingFields />
         <div>
           <label className="block text-sm font-medium text-gray-700">Nome Torneo</label>
           <input

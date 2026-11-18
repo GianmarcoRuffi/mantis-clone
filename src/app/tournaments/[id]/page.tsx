@@ -1,5 +1,4 @@
 import { publishRating } from '@/lib/publish-rating'
-import { tiers } from '@/lib/rating'
 import { randomUUID } from 'node:crypto'
 import Link from 'next/link'
 import { automaticRounds } from '@/lib/tournament-rules'
@@ -28,6 +27,7 @@ import { ScrollRegion } from '@/components/scroll-region'
 import { StatusToast } from '@/components/status-toast'
 import { ConfirmSubmitButton } from '@/components/confirm-submit-button'
 import { TournamentWorkspace } from '@/components/tournament-workspace'
+import { TournamentRatingFields } from '@/components/tournament-rating-fields'
 import { manualPairingFingerprint } from '@/lib/manual-pairing'
 import { INVALID_UDE_ID_MESSAGE, OFFICIAL_UDE_ID_PATTERN, OPTIONAL_UDE_ID_HINT } from '@/lib/ude-id'
 
@@ -359,31 +359,8 @@ export default async function TournamentDetailPage({
               .length + t.playoffMatches.length}{' '}
             incontri · {t.matches.filter((m) => m.isBye).length} BYE
           </p>
-          <fieldset disabled={Boolean(t.ratingPending)}>
-            <label>
-              Categoria{' '}
-              <select required name="tier" defaultValue={t.ratingTier || ''}>
-                <option value="">Seleziona</option>
-                {Object.entries(tiers).map(([name, k]) => (
-                  <option key={name} value={name}>
-                    {name} · K{k}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Data e ora{' '}
-              <input
-                required
-                type="datetime-local"
-                name="date"
-                defaultValue={new Date(
-                  t.date.getTime() - t.date.getTimezoneOffset() * 60000,
-                )
-                  .toISOString()
-                  .slice(0, 16)}
-              />
-            </label>
+          <fieldset className="min-w-0 space-y-3" disabled={Boolean(t.ratingPending)}>
+            <TournamentRatingFields publication={{ tier: t.ratingTier, date: t.date }} />
             <details>
               <summary>Collega giocatori con ID di circuito</summary>
               {t.enrollments.map((e) => (
