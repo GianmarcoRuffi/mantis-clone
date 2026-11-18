@@ -1,8 +1,8 @@
 import { tiers, transfer } from '../src/lib/rating.ts'
+import { isCircuitUdeId, TEMPORARY_UDE_CONFLICT } from '../src/lib/ude-id.ts'
 
 import { page } from './page.mjs'
 
-const circuitId = /^[0-9]{4}[A-Z][0-9]{4}$/i
 const legacyCircuitId = /^C-[a-f0-9-]{36}$/
 
 const rankedPlayers = `SELECT row_number() OVER (
@@ -78,12 +78,16 @@ export class League {
       const [number, letter] = crypto.getRandomValues(new Uint32Array(2))
       const digits = String(number % 100_000_000).padStart(8, '0')
       const id = digits.slice(0, 4) + String.fromCharCode(65 + (letter % 26)) + digits.slice(4)
-      const reservation = this.sql
-        .exec('INSERT OR IGNORE INTO aliases VALUES(?,?) RETURNING alias', id, key)
-        .toArray()
-      if (reservation.length) return id
+      if (this.reserveCircuitId(key, id)) return id
     }
   }
+
+  reserveCircuitId(key, id) {
+    return this.sql
+      .exec('INSERT OR IGNORE INTO aliases VALUES(?,?) RETURNING alias', id, key)
+      .toArray().length > 0
+  }
+
   async fetch(req) {
     const sql = this.sql
     if (req.method === 'GET') {
@@ -138,17 +142,18 @@ export class League {
             !p.local ||
             !p.name ||
             ids.has(p.local) ||
-            (p.official && !/^\d{9,10}$/.test(p.official))
+            (p.official && !/^\d{9,10}$/.test(p.official)) ||
+            (p.temporary != null && !isCircuitUdeId(p.temporary))
           )
             throw Error('Identità non valida')
           const local = owner + '/' + p.local
           const lookup = (a) =>
             sql.exec('SELECT key FROM aliases WHERE alias=?', a).toArray()[0]
               ?.key
-          const link = circuitId.test(p.link) ? p.link.toUpperCase() : p.link
+          const link = isCircuitUdeId(p.link) ? p.link.toUpperCase() : p.link
           const linked = link && lookup(link)
           if (
-            link && (!linked || (!circuitId.test(link) && !legacyCircuitId.test(link)))
+            link && (!linked || (!isCircuitUdeId(link) && !legacyCircuitId.test(link)))
           )
             throw Error('ID circuito sconosciuto')
           const keys = new Set(
@@ -170,9 +175,15 @@ export class League {
               p.official || null, p.name, key,
             )
           } else {
+            let publicId = p.official
+            if (!publicId && p.temporary) {
+              publicId = p.temporary.toUpperCase()
+              if (!this.reserveCircuitId(key, publicId))
+                throw Error(TEMPORARY_UDE_CONFLICT)
+            }
             sql.exec(
               'INSERT INTO players(key,id,name,rating) VALUES(?,?,?,2500)',
-              key, p.official || this.allocateCircuitId(key), p.name,
+              key, publicId || this.allocateCircuitId(key), p.name,
             )
           }
         }
@@ -251,10 +262,11 @@ export class League {
         }
         return Response.json({ revision })
       })
-    } catch {
-      return new Response('Verificare identità, categoria e risultati.', {
-        status: 422,
-      })
+    } catch (error) {
+      const message = error instanceof Error && error.message === TEMPORARY_UDE_CONFLICT
+        ? TEMPORARY_UDE_CONFLICT
+        : 'Verificare identità, categoria e risultati.'
+      return new Response(message, { status: 422 })
     }
   }
 }

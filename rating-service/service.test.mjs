@@ -161,6 +161,29 @@ test('i vecchi UUID del circuito cambiano formato e restano collegabili', async 
   assert.equal((await ratings()).length, 2)
 })
 
+test('il codice temporaneo locale diventa pubblico e una collisione non unisce due profili', async () => {
+  const { event, post, ratings } = fixture()
+  const first = {
+    ...event('shared-id', 1, []),
+    players: [{ local: 'a', name: 'Giocatore A', temporary: '2601X9149' }],
+  }
+  assert.equal((await post(first)).status, 200)
+  assert.equal((await ratings())[0].id, '2601X9149')
+
+  const collision = {
+    ...event('collision', 2, []),
+    players: [{ local: 'b', name: 'Giocatore B', temporary: '2601x9149' }],
+  }
+  const rejected = await post(collision, 'second')
+  assert.equal(rejected.status, 422)
+  assert.equal(await rejected.text(), 'temporary-ude-conflict')
+  assert.equal((await ratings()).length, 1)
+
+  collision.players[0].temporary = '3027Y1024'
+  assert.equal((await post(collision, 'second')).status, 200)
+  assert.deepEqual((await ratings()).map(player => player.id), ['2601X9149', '3027Y1024'])
+})
+
 test('paginazione e posizione globale dopo la ricerca', async () => {
   const { post, event, fetch } = fixture()
   const players = Array.from({ length: 55 }, (_, i) => ({

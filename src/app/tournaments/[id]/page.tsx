@@ -258,6 +258,8 @@ export default async function TournamentDetailPage({
     t.currentRound < t.roundCount &&
     (t.currentRound === 0 ? t.enrollments.some((e) => !e.dropped) : complete) &&
     isViewingCurrentRound
+  const active = t.progress === TOURN_PROGRESS.ACTIVE
+  const canPublish = t.gameId === 1 && t.progress === TOURN_PROGRESS.FINISHED
   const playersTab = searchParams?.tab === 'players'
   const isStandings = !playersTab && searchParams?.view === 'standings'
   const baseHref = `/tournaments/${t.id}?round=${selectedRound}`
@@ -342,8 +344,68 @@ export default async function TournamentDetailPage({
           </div>
         </details>
       </header>
-      {t.gameId === 1 && t.progress === 'FINISHED' && (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-2">
+        <nav aria-label="Schede torneo" className="flex flex-wrap items-center gap-x-1 gap-y-2">
+          <Link
+            aria-current={playersTab ? 'page' : undefined}
+            className={`px-3 py-2 text-sm font-semibold ${playersTab ? 'border-b-2 border-mantis-600 text-mantis-700' : 'text-slate-600'}`}
+            href={`${baseHref}&tab=players`}
+          >
+            Iscritti ({t.enrollments.length})
+          </Link>
+          <Link
+            aria-current={!playersTab && !isStandings ? 'page' : undefined}
+            className={`px-3 py-2 text-sm font-semibold ${!playersTab && !isStandings ? 'border-b-2 border-mantis-600 text-mantis-700' : 'text-slate-600'}`}
+            href={baseHref}
+          >
+            Torneo
+          </Link>
+          <Link
+            className={`rounded border px-3 py-1.5 text-sm font-medium ${isStandings ? 'border-mantis-300 bg-mantis-50 text-mantis-700' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
+            href={`${baseHref}&view=${isStandings ? 'pairings' : 'standings'}`}
+          >
+            {isStandings ? 'Mostra abbinamenti' : 'Mostra classifica'}
+          </Link>
+        </nav>
+        <div role="group" aria-label="Azioni torneo e PDF" className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto">
+          {selectedRoundMatches.length > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=pairings&round=${selectedRound}`}>Scarica abbinamenti PDF</a>}
+          {displayStandingsRound > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=standings&round=${selectedRound}`}>Scarica classifica PDF</a>}
+          {canPublish && (
+            <ConfirmSubmitButton
+              type="submit"
+              form="publish-tournament-rating"
+              confirmMessage="Confermare la pubblicazione dei risultati?"
+              className="rounded border border-mantis-700 bg-mantis-700 px-3 py-1.5 text-left text-sm font-medium text-white hover:bg-mantis-800"
+            >
+              {t.ratingPending
+                ? 'Riprova invio'
+                : t.ratingRevision
+                  ? 'Invia rettifica alla classifica generale'
+                  : 'Invia risultati torneo alla classifica generale'}
+            </ConfirmSubmitButton>
+          )}
+          {active ? (
+            <form action={closeTournament.bind(null, t.id)}>
+              <ConfirmSubmitButton
+                confirmMessage="Chiudere il torneo?"
+                disabled={t.currentRound > 0 && !complete}
+                className="rounded border border-slate-800 bg-slate-800 px-3 py-1.5 text-sm font-medium text-white enabled:hover:bg-slate-900 disabled:opacity-40"
+              >
+                Chiudi Torneo
+              </ConfirmSubmitButton>
+            </form>
+          ) : (
+            <form action={reopenTournament.bind(null, t.id)}>
+              <button disabled={Boolean(t.ratingPending)} className="rounded border bg-white px-3 py-1.5 text-sm enabled:hover:bg-slate-50 disabled:opacity-40">
+                Riapri Torneo
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+      {canPublish && (
         <form
+          id="publish-tournament-rating"
           action={publishRating.bind(null, t.id)}
           className="space-y-2 rounded border p-3"
         >
@@ -361,18 +423,6 @@ export default async function TournamentDetailPage({
           </p>
           <fieldset className="min-w-0 space-y-3" disabled={Boolean(t.ratingPending)}>
             <TournamentRatingFields publication={{ tier: t.ratingTier, date: t.date }} />
-            <details>
-              <summary>Collega giocatori con ID di circuito</summary>
-              {t.enrollments.map((e) => (
-                <label className="block" key={e.playerId}>
-                  {e.player.firstName} {e.player.lastName}{' '}
-                  <input
-                    name={'link-' + e.playerId}
-                    placeholder="ID circuito, se già assegnato"
-                  />
-                </label>
-              ))}
-            </details>
           </fieldset>
           {t.ratingRevision > 0 && (
             <p>
@@ -380,48 +430,12 @@ export default async function TournamentDetailPage({
               {t.ratingRevision}
             </p>
           )}
-          <ConfirmSubmitButton
-            confirmMessage="Confermare la pubblicazione dei risultati?"
-            className="rounded border px-3 py-1"
-          >
-            {t.ratingPending
-              ? 'Riprova invio'
-              : t.ratingRevision
-                ? 'Invia rettifica alla classifica generale'
-                : 'Invia risultati torneo alla classifica generale'}
-          </ConfirmSubmitButton>
           {searchParams?.status?.startsWith('rating-') && (
             <p role="status">{searchParams.status.slice(7)}</p>
           )}
         </form>
       )}
       {t.type === 'SWISS' && <PlayoffPanel tournament={t} />}
-      <nav aria-label="Schede torneo" className="flex flex-wrap items-center gap-x-1 gap-y-2 border-b pb-2">
-        <Link
-          aria-current={playersTab ? 'page' : undefined}
-          className={`px-3 py-2 text-sm font-semibold ${playersTab ? 'border-b-2 border-mantis-600 text-mantis-700' : 'text-slate-600'}`}
-          href={`${baseHref}&tab=players`}
-        >
-          Iscritti ({t.enrollments.length})
-        </Link>
-        <Link
-          aria-current={!playersTab && !isStandings ? 'page' : undefined}
-          className={`px-3 py-2 text-sm font-semibold ${!playersTab && !isStandings ? 'border-b-2 border-mantis-600 text-mantis-700' : 'text-slate-600'}`}
-          href={baseHref}
-        >
-          Torneo
-        </Link>
-        <Link
-          className={`rounded border px-3 py-1.5 text-sm font-medium ${isStandings ? 'border-mantis-300 bg-mantis-50 text-mantis-700' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
-          href={`${baseHref}&view=${isStandings ? 'pairings' : 'standings'}`}
-        >
-          {isStandings ? 'Mostra abbinamenti' : 'Mostra classifica'}
-        </Link>
-        <div className="flex flex-wrap gap-2 lg:ml-auto">
-          {selectedRoundMatches.length > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=pairings&round=${selectedRound}`}>Scarica abbinamenti PDF</a>}
-          {displayStandingsRound > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=standings&round=${selectedRound}`}>Scarica classifica PDF</a>}
-        </div>
-      </nav>
       {statusText && (
         <StatusToast
           key={randomUUID()}
@@ -611,7 +625,7 @@ export default async function TournamentDetailPage({
           currentRoundFinalized={currentRoundFinalized}
           swissFrozen={frozen}
           resultsEditable={t.progress === TOURN_PROGRESS.ACTIVE && t.playoffSeeds.length === 0}
-          active={t.progress === TOURN_PROGRESS.ACTIVE}
+          active={active}
           canAdvance={canAdvance}
           baseline={manualPairingFingerprint(currentRoundMatches, {
             progress: t.progress,
@@ -628,25 +642,6 @@ export default async function TournamentDetailPage({
                 >
                   Rigenera abbinamenti
                 </ConfirmSubmitButton>
-              </form>
-            )
-          }
-          tournamentActions={
-            t.progress === TOURN_PROGRESS.ACTIVE ? (
-              <form action={closeTournament.bind(null, t.id)}>
-                <ConfirmSubmitButton
-                  confirmMessage="Chiudere il torneo?"
-                  disabled={t.currentRound > 0 && !complete}
-                  className="rounded bg-slate-800 px-3 py-1.5 text-sm text-white disabled:opacity-40"
-                >
-                  Chiudi Torneo
-                </ConfirmSubmitButton>
-              </form>
-            ) : (
-              <form action={reopenTournament.bind(null, t.id)}>
-                <button disabled={Boolean(t.ratingPending)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-40">
-                  Riapri Torneo
-                </button>
               </form>
             )
           }

@@ -22,12 +22,6 @@ model Player {
   standings   Standing[]
 }
 
-/// Updated by the SQLite triggers on Player.
-model TemporaryUdeSequence {
-  id         Int @id
-  nextNumber BigInt
-}
-
 model Tournament {
   ratingTier String?
   ratingRevision Int @default(0)

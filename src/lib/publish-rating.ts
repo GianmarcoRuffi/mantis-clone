@@ -2,7 +2,7 @@
 import { prisma } from './db'
 import { tiers, ratingMatches } from './rating'
 import { redirect } from 'next/navigation'
-import { isOfficialUdeId } from './ude-id'
+import { isCircuitUdeId, isOfficialUdeId, TEMPORARY_UDE_CONFLICT } from './ude-id'
 
 export async function publishRating(id: string, form: FormData) {
   let message = 'Risultati pubblicati.'
@@ -42,7 +42,9 @@ export async function publishRating(id: string, form: FormData) {
         local: p.id,
         name: `${p.lastName} - ${p.firstName}`,
         official: isOfficialUdeId(p.udeId || '') ? p.udeId : null,
-        link: String(form.get('link-' + p.id) || '').trim(),
+        // Keep the v1 payload shape for existing receipts.
+        link: '',
+        ...(isCircuitUdeId(p.udeId) ? { temporary: p.udeId.toUpperCase() } : {}),
       }))
       const matches = ratingMatches(t.matches, t.playoffMatches)
       const payload = {
@@ -104,6 +106,8 @@ export async function publishRating(id: string, form: FormData) {
             where: { id, ratingPending: body },
             data: { ratingPending: null },
           })
+        if (res.status === 422 && await res.text() === TEMPORARY_UDE_CONFLICT)
+          throw Error('Un UDE temporaneo è già in uso nella classifica. Verifica l’identità del giocatore o assegna un nuovo codice lasciando vuoto il suo campo UDE.')
         throw Error(
           'Invio rifiutato (' +
             res.status +

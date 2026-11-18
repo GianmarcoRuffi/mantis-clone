@@ -92,7 +92,6 @@ export function TournamentWorkspace({
   baseline,
   initialView,
   extraActions,
-  tournamentActions,
 }: {
   id: string
   currentRound: number
@@ -111,7 +110,6 @@ export function TournamentWorkspace({
   baseline: string
   initialView: string
   extraActions: React.ReactNode
-  tournamentActions: React.ReactNode
 }) {
   const router = useRouter()
   const [historyUnlocked, setHistoryUnlocked] = useState(false)
@@ -462,7 +460,6 @@ export function TournamentWorkspace({
               </p>
             )}
           </section>
-          <div className="border-t pt-3">{tournamentActions}</div>
           </ScrollRegion>
         </aside>
       </div>

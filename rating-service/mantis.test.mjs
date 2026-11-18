@@ -88,6 +88,9 @@ test('chiusura offline, risposta persa, retry e rettifica', async () => {
         await db.player.create({ data: { firstName, lastName: 'De Fixture' } }),
       )
     const [a, b] = players.map((p) => p.id)
+    const codes = (await db.player.findMany()).map(player => player.udeId)
+    assert.equal(new Set(codes).size, 2)
+    for (const code of codes) assert.match(code, /^[0-9]{4}[A-Z][0-9]{4}$/)
     const t = await db.tournament.create({
       data: {
         name: 'Torneo prova',
@@ -129,10 +132,13 @@ test('chiusura offline, risposta persa, retry e rettifica', async () => {
     const page = await browser.newPage()
     page.on('dialog', (d) => d.accept())
     await page.goto(base + '/tournaments/' + t.id + '?tab=tournament')
-    const button = (name) => page.getByRole('button', { name, exact: true })
+    const toolbar = page.getByRole('group', { name: 'Azioni torneo e PDF' })
+    const button = (name) => toolbar.getByRole('button', { name, exact: true })
+    await toolbar.getByRole('link', { name: 'Scarica abbinamenti PDF' }).waitFor()
     await button('Chiudi Torneo').click()
     const publish = button('Invia risultati torneo alla classifica generale')
     await publish.waitFor()
+    await toolbar.getByRole('link', { name: 'Scarica classifica PDF' }).waitFor()
     assert.equal(posts, 0)
     await publish.click()
     await button('Riprova invio').click()
@@ -146,6 +152,7 @@ test('chiusura offline, risposta persa, retry e rettifica', async () => {
     await page.goto(env.RATING_SERVICE_URL)
     await page.getByText('De Fixture - Ada', { exact: true }).waitFor()
     await page.getByText('De Fixture - Rita Maria', { exact: true }).waitFor()
+    for (const code of codes) await page.getByText(code, { exact: true }).waitFor()
     await page.getByText('2515').waitFor()
   } finally {
     await browser?.close()
