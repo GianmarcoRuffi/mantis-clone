@@ -5,6 +5,8 @@ import { promisify } from 'node:util'
 
 import type { PrismaClient } from '@prisma/client'
 
+import { isLegacyTemporaryUdeId, isTemporaryUdeId } from '../src/lib/ude-id'
+
 const execFileAsync = promisify(execFile)
 
 export type ImportedPlayer = {
@@ -49,7 +51,7 @@ function resolveLibraryPath(repoRoot: string) {
 
 function playerIdentityKey(player: ImportedPlayer) {
   return player.udeId
-    ? `ude:${player.udeId}`
+    ? `ude:${isLegacyTemporaryUdeId(player.udeId) ? player.udeId.toLowerCase() : player.udeId}`
     : `name:${player.lastName.toLowerCase()}|${player.firstName.toLowerCase()}`
 }
 
@@ -121,25 +123,36 @@ export async function loadPlayersFromMdb(mdbPath: string, repoRoot = process.cwd
 }
 
 export async function insertMissingPlayers(prisma: PrismaClient, players: ImportedPlayer[]) {
-  const existingPlayers = await prisma.player.findMany({
-    select: {
-      udeId: true,
-      firstName: true,
-      lastName: true,
-    },
-  })
-
-  const existingKeys = new Set(existingPlayers.map(playerIdentityKey))
-  const playersToInsert = players.filter((player) => !existingKeys.has(playerIdentityKey(player)))
-
-  if (playersToInsert.length > 0) {
-    await prisma.player.createMany({
-      data: playersToInsert,
+  return prisma.$transaction(async (tx) => {
+    const existingPlayers = await tx.player.findMany({
+      select: { udeId: true, legacyUdeId: true, firstName: true, lastName: true },
     })
-  }
+    const existingKeys = new Set<string>()
+    for (const player of existingPlayers) {
+      if (player.legacyUdeId) {
+        existingKeys.add(playerIdentityKey({ ...player, udeId: player.legacyUdeId }))
+      }
+      if (player.udeId && !isTemporaryUdeId(player.udeId)) {
+        existingKeys.add(playerIdentityKey(player))
+      } else if (!player.legacyUdeId) {
+        existingKeys.add(playerIdentityKey({ ...player, udeId: null }))
+      }
+    }
 
-  return {
-    insertedCount: playersToInsert.length,
-    skippedCount: players.length - playersToInsert.length,
-  }
+    const playersToInsert = players.filter(player => !existingKeys.has(playerIdentityKey(player)))
+    if (playersToInsert.length) {
+      await tx.player.createMany({
+        data: playersToInsert.map((player) => {
+          const { udeId } = player
+          return udeId && (isLegacyTemporaryUdeId(udeId) || isTemporaryUdeId(udeId))
+            ? { ...player, udeId: null, legacyUdeId: udeId }
+            : player
+        }),
+      })
+    }
+    return {
+      insertedCount: playersToInsert.length,
+      skippedCount: players.length - playersToInsert.length,
+    }
+  })
 }

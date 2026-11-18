@@ -12,12 +12,20 @@ model Player {
   firstName   String
   lastName    String
   udeId       String?
+  /// Original temporary code used to match players on reimport.
+  legacyUdeId String?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   enrollments Enrollment[]
   matchesP1   Match[]      @relation("Player1Matches")
   matchesP2   Match[]      @relation("Player2Matches")
   standings   Standing[]
+}
+
+/// Updated by the SQLite triggers on Player.
+model TemporaryUdeSequence {
+  id         Int @id
+  nextNumber Int
 }
 
 model Tournament {

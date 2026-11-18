@@ -26,6 +26,7 @@ import { StatusToast } from '@/components/status-toast'
 import { ConfirmSubmitButton } from '@/components/confirm-submit-button'
 import { TournamentWorkspace } from '@/components/tournament-workspace'
 import { manualPairingFingerprint } from '@/lib/manual-pairing'
+import { INVALID_UDE_ID_MESSAGE, OFFICIAL_UDE_ID_PATTERN, OPTIONAL_UDE_ID_HINT } from '@/lib/ude-id'
 
 function tournamentStatusMessage(status?: string) {
   switch (status) {
@@ -44,6 +45,8 @@ function tournamentStatusMessage(status?: string) {
         className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
         text: 'Nuovo giocatore creato e iscritto correttamente.',
       }
+    case 'invalid-ude-id':
+      return { text: INVALID_UDE_ID_MESSAGE }
     case 'enrollment-removed':
       return {
         className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
@@ -357,7 +360,7 @@ export default async function TournamentDetailPage({
           message={statusText}
           tone={[
             'round-incomplete', 'round-stale', 'round-repaired', 'manual-pairing-stale',
-            'manual-pairing-invalid', 'player-already-enrolled', 'manual-pairing-cancelled',
+            'manual-pairing-invalid', 'player-already-enrolled', 'manual-pairing-cancelled', 'invalid-ude-id',
           ].includes(searchParams?.status ?? '') ? 'warning' : 'success'}
         />
       )}
@@ -431,9 +434,14 @@ export default async function TournamentDetailPage({
                 <input
                   type="text"
                   name="udeId"
-                  placeholder="UDE ID"
+                  placeholder="UDE / Konami ID"
+                  aria-label="UDE / Konami ID (opzionale)"
+                  aria-describedby="enroll-ude-id-hint"
+                  inputMode="numeric"
+                  pattern={OFFICIAL_UDE_ID_PATTERN}
                   className="rounded border p-2 text-sm"
                 />
+                <p id="enroll-ude-id-hint" className="text-sm text-gray-600">{OPTIONAL_UDE_ID_HINT}</p>
                 <button className="rounded bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-700">
                   Crea e Iscrivi
                 </button>

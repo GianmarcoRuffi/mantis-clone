@@ -1,6 +1,7 @@
 import { createPlayer } from '@/lib/actions'
+import { INVALID_UDE_ID_MESSAGE, OFFICIAL_UDE_ID_PATTERN, OPTIONAL_UDE_ID_HINT } from '@/lib/ude-id'
 
-export default function NewPlayerPage() {
+export default function NewPlayerPage({ searchParams }: { searchParams?: { status?: string } }) {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <h1 className="text-3xl font-bold">Nuovo Giocatore</h1>
@@ -27,12 +28,20 @@ export default function NewPlayerPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700">UDE ID (opzionale)</label>
+          <label htmlFor="udeId" className="block text-sm font-medium text-gray-700">UDE / Konami ID (opzionale)</label>
           <input
+            id="udeId"
             type="text"
             name="udeId"
+            inputMode="numeric"
+            pattern={OFFICIAL_UDE_ID_PATTERN}
+            aria-describedby="udeId-hint"
             className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-mantis-500 focus:ring-mantis-500 sm:text-sm p-2 border"
           />
+          <p id="udeId-hint" className="mt-1 text-sm text-gray-600">{OPTIONAL_UDE_ID_HINT}</p>
+          {searchParams?.status === 'invalid-ude-id' && (
+            <p role="alert" className="mt-1 text-sm text-red-700">{INVALID_UDE_ID_MESSAGE}</p>
+          )}
         </div>
 
         <div className="pt-4 flex gap-4">

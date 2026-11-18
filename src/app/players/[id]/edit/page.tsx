@@ -3,11 +3,14 @@ import { notFound } from 'next/navigation'
 
 import { updatePlayer } from '@/lib/actions'
 import { prisma } from '@/lib/db'
+import { INVALID_UDE_ID_MESSAGE, isOfficialUdeId, isTemporaryUdeId, OFFICIAL_UDE_ID_PATTERN, OPTIONAL_UDE_ID_HINT } from '@/lib/ude-id'
 
 export default async function EditPlayerPage({
   params,
+  searchParams,
 }: {
   params: { id: string }
+  searchParams?: { status?: string }
 }) {
   const player = await prisma.player.findUnique({
     where: { id: params.id },
@@ -16,6 +19,11 @@ export default async function EditPlayerPage({
   if (!player) {
     notFound()
   }
+
+  const currentId = player.udeId ?? ''
+  let pattern: string | undefined = OFFICIAL_UDE_ID_PATTERN
+  if (isTemporaryUdeId(currentId)) pattern += `|${currentId}`
+  else if (currentId && !isOfficialUdeId(currentId)) pattern = undefined
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -47,13 +55,21 @@ export default async function EditPlayerPage({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700">UDE ID (opzionale)</label>
+          <label htmlFor="udeId" className="block text-sm font-medium text-gray-700">UDE / Konami ID (opzionale)</label>
           <input
+            id="udeId"
             type="text"
             name="udeId"
-            defaultValue={player.udeId ?? ''}
+            defaultValue={currentId}
+            inputMode="numeric"
+            pattern={pattern}
+            aria-describedby="udeId-hint"
             className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-mantis-500 focus:ring-mantis-500"
           />
+          <p id="udeId-hint" className="mt-1 text-sm text-gray-600">{OPTIONAL_UDE_ID_HINT}</p>
+          {searchParams?.status === 'invalid-ude-id' && (
+            <p role="alert" className="mt-1 text-sm text-red-700">{INVALID_UDE_ID_MESSAGE}</p>
+          )}
         </div>
 
         <div className="flex gap-4 pt-4">

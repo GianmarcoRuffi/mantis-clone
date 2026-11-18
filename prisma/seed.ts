@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 
 import { PrismaClient } from '@prisma/client'
 
-import { loadPlayersFromMdb, resolveDefaultMdbPath } from './mantis-player-import'
+import { insertMissingPlayers, loadPlayersFromMdb, resolveDefaultMdbPath } from './mantis-player-import'
 
 const prisma = new PrismaClient()
 
@@ -26,13 +26,9 @@ async function main() {
 
   const players = await loadPlayersFromMdb(mdbPath)
 
-  if (players.length > 0) {
-    await prisma.player.createMany({
-      data: players,
-    })
-  }
+  const { insertedCount } = await insertMissingPlayers(prisma, players)
 
-  console.log(`Seed completato: ${players.length} giocatori importati da ${mdbPath}.`)
+  console.log(`Seed completato: ${insertedCount} giocatori importati da ${mdbPath}.`)
 }
 
 main()

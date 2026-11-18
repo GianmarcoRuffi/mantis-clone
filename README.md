@@ -32,8 +32,9 @@ npm run db:test:populate
 ```
 
 Il comando usa esclusivamente `prisma/test.db` e conserva i dati esistenti. I
-giocatori hanno il suffisso `(Mock)` e i tornei il prefisso `MOCK`: 20, 30 e 50
-iscritti da avviare, 24 al secondo turno, 30 al terzo e 60 al quarto. I tornei in
+giocatori ricevono un UDE ID temporaneo. I tornei hanno il prefisso `MOCK` e
+comprendono tre scenari da avviare con 20, 30 o 50 iscritti, uno con 24 iscritti
+al secondo turno, uno con 30 al terzo e uno con 60 al quarto. I tornei in
 corso includono risultati, classifiche dei turni completati e incontri ancora
 da riportare nel turno corrente. Rieseguire il comando non duplica i dati e
 conserva le modifiche apportate ai tornei mock già presenti.

@@ -45,7 +45,7 @@ async function main() {
       await tx.player.create({ data: {
         id,
         firstName: firstNames[index % firstNames.length],
-        lastName: `${lastNames[Math.floor(index / firstNames.length)]} (Mock)`,
+        lastName: lastNames[Math.floor(index / firstNames.length)],
       } })
       addedPlayers++
     }
