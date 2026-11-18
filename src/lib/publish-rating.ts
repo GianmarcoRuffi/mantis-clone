@@ -40,7 +40,7 @@ export async function publishRating(id: string, form: FormData) {
       const date = new Date(String(form.get('date')))
       const players = t.enrollments.map(({ player: p }) => ({
         local: p.id,
-        name: `${p.lastName} - ${p.firstName}`,
+        name: `${p.lastName} ${p.firstName}`,
         official: isOfficialUdeId(p.udeId || '') ? p.udeId : null,
         // Keep the v1 payload shape for existing receipts.
         link: '',

@@ -184,6 +184,21 @@ test('il codice temporaneo locale diventa pubblico e una collisione non unisce d
   assert.deepEqual((await ratings()).map(player => player.id), ['2601X9149', '3027Y1024'])
 })
 
+test('i nomi storici sono ricercabili ed esportati senza il separatore tra cognome e nome', async () => {
+  const { event, post, fetch } = fixture()
+  const tournament = event('historical-names', 1, [])
+  tournament.players = [{ local: 'historical', name: 'Rossi-Bianchi - Ada Maria' }]
+  assert.equal((await post(tournament)).status, 200)
+
+  const { rows, total } = await (await fetch(new Request(
+    'http://local/ratings?pageSize=10&q=Rossi-Bianchi+Ada+Maria',
+  ))).json()
+  assert.equal(total, 1)
+  assert.equal(rows[0].name, 'Rossi-Bianchi Ada Maria')
+  const exported = await (await fetch(new Request('http://local/ratings/export'))).json()
+  assert.deepEqual(exported, rows)
+})
+
 test('paginazione e posizione globale dopo la ricerca', async () => {
   const { post, event, fetch } = fixture()
   const players = Array.from({ length: 55 }, (_, i) => ({

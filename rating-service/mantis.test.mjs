@@ -150,8 +150,8 @@ test('chiusura offline, risposta persa, retry e rettifica', async () => {
     await button('Invia rettifica alla classifica generale').click()
     await page.getByText('Ricevuta · revisione 2').waitFor()
     await page.goto(env.RATING_SERVICE_URL)
-    await page.getByText('De Fixture - Ada', { exact: true }).waitFor()
-    await page.getByText('De Fixture - Rita Maria', { exact: true }).waitFor()
+    await page.getByText('De Fixture Ada', { exact: true }).waitFor()
+    await page.getByText('De Fixture Rita Maria', { exact: true }).waitFor()
     for (const code of codes) await page.getByText(code, { exact: true }).waitFor()
     await page.getByText('2515').waitFor()
   } finally {

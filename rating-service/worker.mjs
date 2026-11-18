@@ -5,10 +5,12 @@ import { page } from './page.mjs'
 
 const legacyCircuitId = /^C-[a-f0-9-]{36}$/
 
+const publicPlayers = `SELECT key, id, replace(name, ' - ', ' ') AS name, rating, wins
+FROM players WHERE EXISTS (SELECT 1 FROM entries WHERE entries.key=players.key)`
 const rankedPlayers = `SELECT row_number() OVER (
   ORDER BY rating DESC, wins DESC, name COLLATE NOCASE, id, key
 ) AS position, id, name, rating
-FROM players WHERE EXISTS (SELECT 1 FROM entries WHERE entries.key=players.key)`
+FROM (${publicPlayers})`
 const matchesSearch = 'instr(lower(name),lower(?)) OR instr(lower(id),lower(?))'
 
 export default {
@@ -106,9 +108,7 @@ export class League {
       ).toArray()
       if (!p.has('pageSize')) return Response.json(rows)
       const { total } = sql.exec(
-        `SELECT count(*) AS total FROM players
-         WHERE EXISTS (SELECT 1 FROM entries WHERE entries.key=players.key)
-         AND (${matchesSearch})`, q, q,
+        `SELECT count(*) AS total FROM (${publicPlayers}) WHERE ${matchesSearch}`, q, q,
       ).one()
       return Response.json({ rows, total })
     }
