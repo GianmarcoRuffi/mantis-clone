@@ -33,25 +33,62 @@ test('invio tardivo, doppio invio, rollback e rettifica', async () => {
 })
 test('pagina pubblica e ricerca per ID', async () => {
   const { fetch, event, post } = fixture()
-  await post(event('local', 1, [1]))
   const browser = await chromium.launch()
   try {
-    const page = await browser.newPage()
+    const page = await browser.newPage({ viewport: { width: 320, height: 740 } })
+    let failNextLoad = false
     await page.route('http://local/**', async (route) => {
-      const res = await fetch(new Request(route.request().url()))
+      const url = new URL(route.request().url())
+      if (failNextLoad && url.pathname === '/ratings') {
+        failNextLoad = false
+        return route.abort()
+      }
+      const res = await fetch(new Request(url))
       await route.fulfill({
-        response: undefined,
         status: res.status,
         headers: Object.fromEntries(res.headers),
         body: await res.text(),
       })
     })
     await page.goto('http://local/')
+    await page.getByText('Nessun torneo pubblicato').waitFor()
+
+    const tournament = event('local', 1, [1])
+    tournament.players.push(
+      { local: 'C', name: 'Alessandra Romano De Santis' },
+      ...Array.from({ length: 49 }, (_, i) => ({
+        local: 'extra' + i,
+        name: 'Fixture ' + i,
+        official: String(100000000 + i),
+      })),
+    )
+    assert.equal((await post(tournament)).status, 200)
+    const circuitPlayer = (await (await fetch(new Request('http://local/ratings'))).json())
+      .find(({ name }) => name.startsWith('Alessandra'))
+    failNextLoad = true
+    await page.reload()
+    await page.getByRole('button', { name: 'Riprova' }).click()
+    await page.getByText(circuitPlayer.id, { exact: true }).filter({ visible: true }).waitFor()
+    assert.ok(await page.evaluate(() =>
+      document.documentElement.scrollWidth === window.innerWidth
+    ), 'La pagina mobile deve contenere anche gli ID lunghi')
+
+    await page.getByRole('link', { name: /Successiva/ }).click()
     await page.getByText('Test B').waitFor()
+    assert.equal(await page.locator('tbody tr').count(), 2)
+    assert.equal(new URL(page.url()).searchParams.get('page'), '2')
+
     await page.getByLabel('Nome o ID').fill('000000000')
-    await page.getByText('Cerca', { exact: true }).click()
+    await page.getByRole('button', { name: 'Cerca', exact: true }).click()
     await page.getByText('Test A').waitFor()
     assert.equal(await page.locator('tbody tr').count(), 1)
+    assert.equal(new URL(page.url()).searchParams.get('page'), null)
+
+    await page.getByLabel('Nome o ID').fill('NessunGiocatoreConQuestoNome')
+    await page.getByRole('button', { name: 'Cerca', exact: true }).click()
+    await page.getByRole('link', { name: /Azzera ricerca/ }).click()
+    await page.getByText('Test A').waitFor()
+    assert.equal(new URL(page.url()).searchParams.has('q'), false)
   } finally {
     await browser.close()
   }
