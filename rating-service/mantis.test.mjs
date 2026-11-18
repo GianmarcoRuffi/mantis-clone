@@ -83,9 +83,9 @@ test('chiusura offline, risposta persa, retry e rettifica', async () => {
     )
     db = new PrismaClient({ datasourceUrl: env.DATABASE_URL })
     const players = []
-    for (const firstName of ['Ada', 'Rita'])
+    for (const firstName of ['Ada', 'Rita Maria'])
       players.push(
-        await db.player.create({ data: { firstName, lastName: 'Fixture' } }),
+        await db.player.create({ data: { firstName, lastName: 'De Fixture' } }),
       )
     const [a, b] = players.map((p) => p.id)
     const t = await db.tournament.create({
@@ -144,6 +144,8 @@ test('chiusura offline, risposta persa, retry e rettifica', async () => {
     await button('Invia rettifica alla classifica generale').click()
     await page.getByText('Ricevuta · revisione 2').waitFor()
     await page.goto(env.RATING_SERVICE_URL)
+    await page.getByText('De Fixture - Ada', { exact: true }).waitFor()
+    await page.getByText('De Fixture - Rita Maria', { exact: true }).waitFor()
     await page.getByText('2515').waitFor()
   } finally {
     await browser?.close()

@@ -40,7 +40,7 @@ export async function publishRating(id: string, form: FormData) {
       const date = new Date(String(form.get('date')))
       const players = t.enrollments.map(({ player: p }) => ({
         local: p.id,
-        name: p.firstName + ' ' + p.lastName,
+        name: `${p.lastName} - ${p.firstName}`,
         official: isOfficialUdeId(p.udeId || '') ? p.udeId : null,
         link: String(form.get('link-' + p.id) || '').trim(),
       }))
