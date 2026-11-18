@@ -5,12 +5,12 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { prisma } from './db'
 import { cookieName, digest, requireAdmin, requireSession } from './access'
+import { validPassword } from './password-policy'
 import { hashPassword, verifyPassword } from './password'
 
 const field = (form: FormData, key: string) => String(form.get(key) ?? '')
 const usernameOf = (form: FormData) => field(form,'username').trim().toLowerCase()
 const validName = (name: string) => /^[a-z0-9._-]{3,48}$/.test(name)
-const validPassword = (password: string) => password.length >= 12 && password.length <= 256
 export async function login(form: FormData) {
   const username = usernameOf(form)
   const password = field(form,'password')

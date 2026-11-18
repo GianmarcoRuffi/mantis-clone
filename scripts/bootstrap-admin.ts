@@ -10,7 +10,7 @@ async function main() {
   const dir = join(homedir(),'.local/share/mantis/online')
   mkdirSync(dir,{recursive:true,mode:0o700})
   const file = join(dir,'admin-iniziale.txt')
-  let password = randomBytes(24).toString('base64url')
+  let password = randomBytes(24).toString('base64url') + 'A!'
   try { writeFileSync(file,password+'\n',{mode:0o600,flag:'wx'}) }
   catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err

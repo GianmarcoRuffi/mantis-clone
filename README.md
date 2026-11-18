@@ -210,7 +210,7 @@ Nella sua installazione configurare `RATING_TOKEN` e assegnare a
 Il [gestionale online](https://mantis-gestionale.vercel.app) usa Neon PostgreSQL a Francoforte. Gli organizzatori
 accedono con username e password. L’amministratore gestisce lo staff in
 `/staff`; ogni password iniziale o reimpostata va cambiata in `/account`.
-Il login locale è facoltativo su SQLite. Per provarlo impostare
+Le nuove password richiedono almeno 6 caratteri, una maiuscola e un simbolo o segno di punteggiatura. Il login locale è facoltativo su SQLite. Per provarlo impostare
 `MANTIS_LOGIN=required`, applicare le migrazioni e usare
 `npx tsx scripts/bootstrap-admin.ts` sul database di prova.
 
