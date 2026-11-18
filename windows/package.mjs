@@ -39,7 +39,7 @@ export function stage() {
   mkdirSync(payload, { recursive: true })
   const app = path.join(payload, 'app')
   copy(path.join(root, '.next', 'standalone'), app)
-  for (const dir of ['.next/static', 'public', 'assets/fonts', 'node_modules/pdfkit/js/data', 'node_modules/.prisma/client']) {
+  for (const dir of ['.next/static', 'public', 'assets/fonts', 'node_modules/pdfkit/js/data', 'node_modules/pdfkit/js/standard-fonts', 'node_modules/.prisma/client']) {
     copy(path.join(root, dir), path.join(app, dir))
   }
   for (const entry of ['schema.prisma', 'migrations']) copy(path.join(root, 'prisma', entry), path.join(payload, 'prisma', entry))
@@ -64,11 +64,11 @@ async function build() {
   writeFileSync(path.join(payload, 'node.exe'), node)
   copy(path.join(path.dirname(process.execPath), 'LICENSE'), path.join(payload, 'LICENSE-node.txt'))
   const csc = path.join(process.env.WINDIR, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe')
-  run(csc, ['/nologo', '/target:winexe', '/platform:x64', '/codepage:65001', '/win32icon:public/mantis.ico',
-    '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', '/out:' + path.join(payload, 'Mantis.exe'), 'windows/Launcher.cs'])
+  run(csc, ['/nologo', '/target:winexe', '/platform:x64', '/codepage:65001', '/win32icon:' + path.join(root, 'public', 'mantis.ico'),
+    '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', '/out:' + path.join(payload, 'Mantis.exe'), path.join(root, 'windows', 'Launcher.cs')])
   const iscc = process.env.ISCC || path.join(process.env['ProgramFiles(x86)'], 'Inno Setup 6', 'ISCC.exe')
   const version = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version
-  run(iscc, ['/Qp', '/DAppVersion=' + version, 'windows/setup.iss'])
+  run(iscc, ['/Qp', '/DAppVersion=' + version, path.join(root, 'windows', 'setup.iss')])
   if (!existsSync(setup)) throw new Error('Installer assente dopo la compilazione.')
   console.log('Installer: ' + setup)
 }
