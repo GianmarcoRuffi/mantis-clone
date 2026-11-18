@@ -26,6 +26,7 @@ model Tournament {
   ratingTier String?
   ratingRevision Int @default(0)
   ratingPending String?
+  ratingConflict Int?
   ratingReceipt String?
   id           String       @id @default(cuid())
   name         String

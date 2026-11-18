@@ -11,3 +11,5 @@ Il [componente dei campi del torneo](../../src/components/tournament-rating-fiel
 **Hosting e accessi.** Il binding `LEAGUE` e le migrazioni cloud sono in [wrangler.toml](../../rating-service/wrangler.toml). Prisma gestisce il database locale. URL pubblico, configurazione degli organizzatori e gestione del segreto sono nella [procedura operativa](../../README.md#classifica-generale). Usa fixture sintetiche per gli invii di prova.
 
 Il gestionale ospitato su Vercel usa le stesse credenziali del circuito come segreti di produzione. La server action richiede l’accesso staff prima di preparare l’invio.
+
+La data di gioco è un giorno di calendario (`YYYY-MM-DD`). A parità di giorno il Worker applica i tornei in ordine di ID. Al primo avvio dopo l’aggiornamento usa il giorno UTC degli eventi storici e ricalcola dal primo giorno interessato, conservando le ricevute. Per un rilascio aggiornare prima il Worker e applicare la migrazione Prisma del gestionale. Su conflitto di revisione il gestionale conserva l’invio pendente e mostra le revisioni locale e online. La conferma esplicita ripubblica quel contenuto sulla revisione indicata. Verifica con `npm run test:rating`.

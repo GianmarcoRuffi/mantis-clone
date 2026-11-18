@@ -130,7 +130,6 @@ La directory `Mantis` contiene il programma Windows e il database Access origina
 
 Prima di usare il clone in un torneo reale, considera questi punti ancora da specificare o correggere:
 
-- è disponibile l’eliminazione singola nell’interfaccia, ma gli abbinamenti applicano ancora il sistema Swiss;
 - i risultati si inseriscono come vittoria 1–0 o sconfitta 0–1, senza punteggi parziali o pareggi;
 - l’eliminazione di un giocatore rimuove dati collegati ai tornei conclusi e ne altera lo storico;
 - i checkpoint manuali e il ripristino del torneo hanno comportamenti da verificare;
@@ -162,6 +161,10 @@ Dopo l'aggiornamento applicare le migrazioni e rigenerare Prisma:
 `npx prisma migrate deploy` e `npm run db:generate`.
 Per la copia di test: `DATABASE_URL=file:./test.db npx prisma migrate deploy`.
 
+Per i tornei a eliminazione singola il numero di turni è automatico. Il primo
+turno assegna i BYE per completare il tabellone e nei successivi avanzano solo
+i vincitori. Per correggere una semifinale già superata, annullare prima la finale.
+
 ## Classifica generale
 
 Il servizio in `rating-service` espone la pagina pubblica e registra gli invii
@@ -181,6 +184,10 @@ formato del circuito, il Worker riserva quel codice. Per gli invii precedenti
 che non lo includono, il Worker può assegnare un codice autonomamente.
 Dopo una riapertura la classifica cambia soltanto al nuovo
 invio. Un errore di rete permette di riprovare con gli stessi risultati.
+Durante il retry restano bloccati riapertura, annullamento e recupero del round.
+In caso di conflitto verificare le revisioni mostrate e usare **Conferma riconciliazione**
+per inviare i risultati sulla revisione online. Il rating ordina i tornei per data
+di gioco e, nello stesso giorno, per ID. Aggiornare il Worker prima del gestionale.
 
 Test del motore con `npm run test:rules`. Test del servizio e del browser con
 `npm run test:rating` (Node 22.13+ e Chromium Playwright).

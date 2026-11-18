@@ -2,7 +2,8 @@
 import { requireStaff } from './access'
 
 import { randomUUID } from 'node:crypto'
-import { automaticRounds } from './tournament-rules'
+import { todayInItaly, tournamentDate } from './tournament-date'
+import { automaticRounds, eliminationEntrants, eliminationPairings, eliminationRounds } from './tournament-rules'
 import { Prisma } from '@prisma/client'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -129,16 +130,16 @@ async function finalizeRound(tx: Prisma.TransactionClient, tournament: Tournamen
   return true
 }
 
-async function generateNextRound(tx: Prisma.TransactionClient, tournament: TournamentState) {
-  if (tournament.currentRound === 0 && tournament.type === 'SWISS' && tournament.roundCountMode === 'AUTO') {
-    const roundCount = automaticRounds(tournament.enrollments.filter(e => !e.dropped).length)
-    await tx.tournament.update({ where: { id: tournament.id }, data: { roundCount } })
-  }
-  const nextRound = tournament.currentRound + 1
-  await createTournamentSnapshot(tournament.id, SNAPSHOT_REASON.BEFORE_ROUND_START, nextRound, tx)
+function hasNextRound(tournament: TournamentState) {
+  return tournament.type === 'SINGLE_ELIM'
+    ? eliminationEntrants(tournament).length >= 2
+    : tournament.currentRound < tournament.roundCount
+}
+
+function swissPairings(tournament: TournamentState, nextRound: number) {
   const standings = calculateStandings(tournament.enrollments.map(e => e.playerId), tournament.matches)
   const standingsById = new Map(standings.map(s => [s.playerId, s]))
-  const { pairings, requiresRepair } = generatePairingPlan(nextRound, tournament.enrollments.map(e => {
+  return generatePairingPlan(nextRound, tournament.enrollments.map(e => {
     const standing = standingsById.get(e.playerId)
     return {
       playerId: e.playerId,
@@ -152,6 +153,20 @@ async function generateNextRound(tx: Prisma.TransactionClient, tournament: Tourn
       history: standing?.history ?? [],
     }
   }))
+}
+
+async function generateNextRound(tx: Prisma.TransactionClient, tournament: TournamentState) {
+  if (tournament.currentRound === 0 && tournament.type === 'SWISS' && tournament.roundCountMode === 'AUTO') {
+    const roundCount = automaticRounds(tournament.enrollments.filter(e => !e.dropped).length)
+    await tx.tournament.update({ where: { id: tournament.id }, data: { roundCount } })
+  }
+  const nextRound = tournament.currentRound + 1
+  await createTournamentSnapshot(tournament.id, SNAPSHOT_REASON.BEFORE_ROUND_START, nextRound, tx)
+  const elimination = tournament.type === 'SINGLE_ELIM'
+  const entrants = elimination ? eliminationEntrants(tournament) : []
+  const { pairings, requiresRepair } = elimination
+    ? { pairings: eliminationPairings(entrants, nextRound === 1), requiresRepair: false }
+    : swissPairings(tournament, nextRound)
   await tx.match.createMany({ data: pairings.map((pairing, index) => ({
     tournamentId: tournament.id,
     roundNumber: nextRound,
@@ -164,7 +179,13 @@ async function generateNextRound(tx: Prisma.TransactionClient, tournament: Tourn
     gamesWon1: pairing.isBye ? 1 : 0,
     gamesWon2: 0,
   })) })
-  await tx.tournament.update({ where: { id: tournament.id }, data: { currentRound: nextRound } })
+  await tx.tournament.update({
+    where: { id: tournament.id },
+    data: {
+      currentRound: nextRound,
+      roundCount: elimination ? tournament.currentRound + eliminationRounds(entrants.length) : undefined,
+    },
+  })
   return { round: nextRound, requiresRepair }
 }
 
@@ -431,7 +452,7 @@ export async function startRound(tournamentId: string) {
   const generated = await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
     if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE ||
-        await hasTop8(tx, tournamentId) || tournament.currentRound >= tournament.roundCount ||
+        await hasTop8(tx, tournamentId) || !hasNextRound(tournament) ||
         !tournament.enrollments.some(e => !e.dropped)) return
     if (tournament.currentRound > 0 && !isRoundFinalized(tournament.standings, tournament.currentRound)) return
     return generateNextRound(tx, tournament)
@@ -447,7 +468,7 @@ export async function advanceRound(tournamentId: string, expectedRound: number) 
   const outcome = await prisma.$transaction(async tx => {
     const tournament = await getTournamentState(tournamentId, tx)
     if (!tournament || !Number.isSafeInteger(expectedRound) || expectedRound !== tournament.currentRound ||
-        tournament.progress !== TOURN_PROGRESS.ACTIVE || tournament.currentRound >= tournament.roundCount || await hasTop8(tx, tournamentId)) {
+        tournament.progress !== TOURN_PROGRESS.ACTIVE || !hasNextRound(tournament) || await hasTop8(tx, tournamentId)) {
       return { status: 'round-stale', round: tournament?.currentRound ?? 0 }
     }
     if (!tournament.enrollments.some(e => !e.dropped) ||
@@ -473,6 +494,7 @@ export async function submitMatchResult(formData: FormData) {
     if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE) return null
     if (await tx.playoffSeed.count({ where: { tournamentId } })) return null
     const match = tournament.matches.find(item => item.id === matchId)
+    if (match && tournament.type === 'SINGLE_ELIM' && match.roundNumber < tournament.currentRound) return null
     if (match && (match.roundNumber < tournament.currentRound || isRoundFinalized(tournament.standings, match.roundNumber)) && formData.get('allowHistoricalEdit') !== 'true') return null
     if (!match || match.roundNumber > tournament.currentRound ||
         Number(formData.get('expectedRound')) !== tournament.currentRound ||
@@ -529,6 +551,7 @@ export async function endRound(tournamentId: string) {
 export async function undoLastRound(tournamentId: string, expectedRound: number, expectedCheckpoint: string | null) {
   await requireStaff()
   await prisma.$transaction(async tx => {
+    if (await tx.tournament.count({ where: { id: tournamentId, ratingPending: { not: null } } })) return
     const before = await captureTournament(tournamentId, tx)
     const latest = await findLatestTournamentSnapshot(tournamentId, tx)
     if (!before || before.tournament.currentRound !== expectedRound || expectedRound < 1 ||
@@ -562,6 +585,7 @@ async function rewindRound(tournamentId: string, round: number, tx: Prisma.Trans
 export async function recoverUndoneRound(tournamentId: string, recoveryId: string) {
   await requireStaff()
   await prisma.$transaction(async tx => {
+    if (await tx.tournament.count({ where: { id: tournamentId, ratingPending: { not: null } } })) return
     const recovery = await tx.tournamentRoundRecovery.findUnique({ where: { tournamentId } })
     if (!recovery || recovery.id !== recoveryId || await hasTop8(tx, tournamentId)) return
     if (recovery.baseline !== tournamentFingerprint(await captureTournament(tournamentId, tx))) return
@@ -664,7 +688,7 @@ export async function repairCurrentRound(tournamentId: string, expectedRound: nu
         isRoundFinalized(tournament.standings, expectedRound) || await hasTop8(tx, tournamentId)) return
     await rewindRound(tournamentId, expectedRound, tx)
     const restored = await getTournamentState(tournamentId, tx)
-    if (!restored?.enrollments.some(e => !e.dropped)) throw new Error('Nessun giocatore disponibile per rigenerare il round.')
+    if (!restored?.enrollments.some(e => !e.dropped) || !hasNextRound(restored)) throw new Error('Nessun giocatore disponibile per rigenerare il round.')
     return generateNextRound(tx, restored)
   })
   revalidatePath(tournamentPath(tournamentId))
@@ -1138,9 +1162,9 @@ export async function createTournament(formData: FormData) {
     data: {
       name, type, format, gameId,
       ratingTier: String(formData.get('ratingTier') || 'Local'),
-      date: formData.get('playedAt') ? new Date(String(formData.get('playedAt'))) : undefined,
+      date: tournamentDate(String(formData.get('playedAt') || todayInItaly())),
       roundCount: Number.isSafeInteger(roundCount) && roundCount > 0 ? roundCount : 4,
-      roundCountMode: formData.get('roundCountMode') === 'MANUAL' ? 'MANUAL' : 'AUTO',
+      roundCountMode: type !== 'SINGLE_ELIM' && formData.get('roundCountMode') === 'MANUAL' ? 'MANUAL' : 'AUTO',
     },
   })
 
@@ -1196,7 +1220,7 @@ export async function finalizeSwiss(tournamentId: string) {
   await requireStaff()
   await prisma.$transaction(async tx => {
     const t = await getTournamentState(tournamentId, tx)
-    if (!t || t.progress !== 'ACTIVE' || t.swissFinalized || t.currentRound !== t.roundCount || await hasTop8(tx, tournamentId) || !await finalizeRound(tx, t)) return
+    if (!t || t.type !== 'SWISS' || t.progress !== 'ACTIVE' || t.swissFinalized || t.currentRound !== t.roundCount || await hasTop8(tx, tournamentId) || !await finalizeRound(tx, t)) return
     await createTournamentSnapshot(tournamentId, 'BEFORE_SWISS_FINAL', t.currentRound, tx)
     await tx.tournament.update({ where: { id: tournamentId }, data: { swissFinalized: true } })
   })

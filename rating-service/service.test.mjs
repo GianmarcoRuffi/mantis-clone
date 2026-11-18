@@ -233,3 +233,21 @@ test('le vittorie risolvono i pari rating e sono ricostruite per i tornei esiste
   assert.equal((await post({ ...tournament, base: 1, matches: [['A','B',0.5]] })).status, 200)
   assert.deepEqual(await ordered(), [[1,'Alfa',2500], [2,'Test A',2500], [3,'Test B',2500]])
 })
+
+test('ordina per giorno e ID anche dopo aggiornamento di un archivio con orari', async () => {
+  const f = fixture()
+  const late = { ...f.event('a', 1, Array(8).fill(1)), date: '2026-01-01T23:00:00.000Z' }
+  const early = { ...f.event('z', 1, Array(8).fill(0)), date: '2026-01-01' }
+  for (const e of [early, late]) assert.equal((await f.post(e)).status, 200)
+  const expected = await f.ratings()
+  assert.deepEqual(f.db.prepare('SELECT id FROM events ORDER BY date,id').all().map(e => e.id), ['a','z'])
+  // Replay the two events in the old, time-based order before simulating migration.
+  assert.equal((await f.post({ ...early, base: 1, date: '2025-12-31' })).status, 200)
+  assert.notDeepEqual(await f.ratings(), expected)
+  f.db.prepare('UPDATE events SET date=? WHERE id=?').run(late.date, late.id)
+  f.db.prepare('UPDATE events SET date=? WHERE id=?').run('2026-01-01T01:00:00.000Z', early.id)
+  f.reopen()
+  assert.deepEqual(await f.ratings(), expected)
+  assert.deepEqual(await (await f.post(late)).json(), {revision: 1})
+  assert.equal((await f.post({...early, date: '2026-02-30'})).status, 422)
+})

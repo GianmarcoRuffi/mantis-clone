@@ -1,4 +1,5 @@
 'use server'
+import { tournamentDate } from './tournament-date'
 import { requireStaff } from './access'
 import { prisma } from './db'
 import { tiers, ratingMatches } from './rating'
@@ -35,11 +36,18 @@ export async function publishRating(id: string, form: FormData) {
       })
       if (t.gameId !== 1 || t.progress !== 'FINISHED')
         throw Error('Chiudere prima il torneo Yu-Gi-Oh!.')
-      if (t.ratingPending) return t.ratingPending
+      if (t.ratingPending) {
+        if (t.ratingConflict === null) return t.ratingPending
+        if (form.get('confirmedRevision') !== String(t.ratingConflict))
+          throw Error('Confermare la revisione online prima di ripubblicare.')
+        const data = JSON.stringify({ ...JSON.parse(t.ratingPending), base: t.ratingConflict })
+        await tx.tournament.update({ where: { id }, data: { ratingPending: data, ratingConflict: null } })
+        return data
+      }
       const tier = String(form.get('tier'))
       if (!Object.hasOwn(tiers, tier) || !t.enrollments.length)
         throw Error('Verificare categoria e iscritti.')
-      const date = new Date(String(form.get('date')))
+      const date = tournamentDate(String(form.get('date')))
       const players = t.enrollments.map(({ player: p }) => ({
         local: p.id,
         name: `${p.lastName} ${p.firstName}`,
@@ -53,19 +61,17 @@ export async function publishRating(id: string, form: FormData) {
         version: 1,
         id,
         tier,
-        date: date.toISOString(),
+        date: date.toISOString().slice(0, 10),
         players,
         matches,
         base: t.ratingRevision,
       }
-      if (
-        t.ratingReceipt &&
-        JSON.stringify({
-          ...JSON.parse(t.ratingReceipt),
-          base: t.ratingRevision,
-        }) === JSON.stringify(payload)
-      )
-        return null
+      if (t.ratingReceipt) {
+        const receipt = JSON.parse(t.ratingReceipt)
+        receipt.date = receipt.date.slice(0, 10)
+        receipt.base = t.ratingRevision
+        if (JSON.stringify(receipt) === JSON.stringify(payload)) return null
+      }
       const data = JSON.stringify(payload)
       await tx.tournament.update({
         where: { id },
@@ -87,14 +93,12 @@ export async function publishRating(id: string, form: FormData) {
         const { revision } = await res.json()
         if (
           Number.isSafeInteger(revision) &&
-          revision > JSON.parse(body).base
+          revision >= 0 && revision !== JSON.parse(body).base
         ) {
           await prisma.tournament.updateMany({
             where: { id, ratingPending: body },
             data: {
-              ratingRevision: revision,
-              ratingReceipt: null,
-              ratingPending: null,
+              ratingConflict: revision,
             },
           })
         }
@@ -106,7 +110,7 @@ export async function publishRating(id: string, form: FormData) {
         if ([401, 403, 422].includes(res.status))
           await prisma.tournament.updateMany({
             where: { id, ratingPending: body },
-            data: { ratingPending: null },
+            data: { ratingPending: null, ratingConflict: null },
           })
         if (res.status === 422 && await res.text() === TEMPORARY_UDE_CONFLICT)
           throw Error('Un UDE temporaneo è già in uso nella classifica. Verifica l’identità del giocatore o assegna un nuovo codice lasciando vuoto il suo campo UDE.')
@@ -123,6 +127,7 @@ export async function publishRating(id: string, form: FormData) {
         where: { id, ratingPending: body },
         data: {
           ratingReceipt: body,
+          ratingConflict: null,
           ratingRevision: revision,
           ratingPending: null,
         },

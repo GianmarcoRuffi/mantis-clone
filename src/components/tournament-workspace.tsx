@@ -88,6 +88,7 @@ export function TournamentWorkspace({
   resultsEditable,
   currentRoundFinalized,
   active,
+  elimination,
   canAdvance,
   baseline,
   initialView,
@@ -106,6 +107,7 @@ export function TournamentWorkspace({
   swissFrozen: boolean
   resultsEditable: boolean
   active: boolean
+  elimination: boolean
   canAdvance: boolean
   baseline: string
   initialView: string
@@ -298,11 +300,18 @@ export function TournamentWorkspace({
         <aside className="min-w-0" aria-label="Controlli torneo">
           <ScrollRegion label="Comandi torneo" bottomSpace={32} className="space-y-3">
           <div className="flex flex-wrap gap-2">
-            {currentRound >= roundCount ? <form action={finalizeSwiss.bind(null, id)}><ActionButton disabled={swissFrozen || !active || matches.some(m => m.result === 'PENDING') || selectedRound !== currentRound}>Classifica finale</ActionButton></form> : <form action={advanceRound.bind(null, id, currentRound)}>
-              <ActionButton disabled={!canAdvance}>
-                {`Abbina round ${currentRound + 1}`}
-              </ActionButton>
-            </form>}
+            {!elimination && currentRound >= roundCount && (
+              <form action={finalizeSwiss.bind(null, id)}>
+                <ActionButton disabled={swissFrozen || !active || matches.some(m => m.result === 'PENDING') || selectedRound !== currentRound}>
+                  Classifica finale
+                </ActionButton>
+              </form>
+            )}
+            {(currentRound < roundCount || canAdvance) && (
+              <form action={advanceRound.bind(null, id, currentRound)}>
+                <ActionButton disabled={!canAdvance}>{`Abbina round ${currentRound + 1}`}</ActionButton>
+              </form>
+            )}
             <button
               disabled={!editable}
               onClick={() => setManual(true)}

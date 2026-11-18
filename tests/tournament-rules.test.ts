@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { automaticRounds, nextPlayoffPairs, quarterfinalSeeds } from '../src/lib/tournament-rules'
+import { automaticRounds, eliminationRounds, eliminationEntrants, eliminationPairings, nextPlayoffPairs, quarterfinalSeeds } from '../src/lib/tournament-rules'
 import { generatePairings, generatePairingPlan, type PairingPlayer } from '../src/lib/swiss-pairing'
 
 test('soglie Mantis e tornei di prova', () => {
@@ -117,4 +117,21 @@ test('il backtracking dopo un BYE rifiutato mantiene tutti i giocatori attivi', 
   const result = generatePairingPlan(5, players, () => draws[index++])
   assert.deepEqual(result.pairings.flatMap(m => m.player2Id ? [m.player1Id,m.player2Id] : [m.player1Id]).sort(), players.map(p => p.playerId))
   assert.equal(result.pairings.filter(m => m.isBye).length, 1)
+})
+
+test('eliminazione singola: BYE iniziali, soli vincitori e termine dopo la finale', () => {
+  for (const size of [2, 3, 4, 5, 8, 13]) {
+    const enrollments = pool(size).map(({ playerId }) => ({ playerId, dropped: false }))
+    const matches: Parameters<typeof eliminationEntrants>[0]['matches'] = []
+    let entrants = eliminationEntrants({ currentRound: 0, enrollments, matches })
+    for (let round = 1; round <= eliminationRounds(size); round++) {
+      const pairs = eliminationPairings(entrants, round === 1)
+      assert.deepEqual(pairs.flatMap(m => m.player2Id ? [m.player1Id, m.player2Id] : [m.player1Id]).sort(), [...entrants].sort())
+      assert.equal(pairs.filter(m => m.isBye).length, round === 1 ? 2 ** eliminationRounds(size) - size : 0)
+      matches.push(...pairs.map((m, i) => ({ ...m, roundNumber: round, tableNumber: i + 1, result: m.isBye ? 'P1_WIN' : 'P2_WIN' })))
+      entrants = eliminationEntrants({ currentRound: round, enrollments, matches })
+      assert.deepEqual(entrants, pairs.map(m => m.player2Id ?? m.player1Id))
+    }
+    assert.equal(entrants.length, 1)
+  }
 })

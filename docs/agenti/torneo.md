@@ -16,3 +16,5 @@ Con il campo UDE vuoto, sia `createPlayer` sia `createAndEnrollPlayer` passano `
 In produzione il gestionale usa PostgreSQL con sessioni dello staff. La
 migrazione cloud in `prisma/postgres/migrations` assegna i codici temporanei.
 La procedura di rilascio e backup è nel [README](../../README.md#gestionale-online).
+
+Nell’eliminazione singola il numero di turni dipende dagli iscritti. Il primo turno sorteggia i partecipanti e assegna i BYE necessari. I successivi abbinano i vincitori dei tavoli adiacenti. Per correggere un turno precedente annullare prima i turni successivi. La generazione e i casi con tabellone incompleto sono verificati in [tournament-rules.test.ts](../../tests/tournament-rules.test.ts). Un invio rating pendente blocca anche annullamento e recupero del round.
