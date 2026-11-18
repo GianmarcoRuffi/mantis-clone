@@ -5,6 +5,12 @@ import { page } from './page.mjs'
 const circuitId = /^[0-9]{4}[A-Z][0-9]{4}$/i
 const legacyCircuitId = /^C-[a-f0-9-]{36}$/
 
+const rankedPlayers = `SELECT row_number() OVER (
+  ORDER BY rating DESC, wins DESC, name COLLATE NOCASE, id, key
+) AS position, id, name, rating
+FROM players WHERE EXISTS (SELECT 1 FROM entries WHERE entries.key=players.key)`
+const matchesSearch = 'instr(lower(name),lower(?)) OR instr(lower(id),lower(?))'
+
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname
@@ -21,7 +27,7 @@ export default {
       const headers = new Headers(req.headers)
       headers.set('x-owner', owner)
       req = new Request(req, { headers })
-    } else if (req.method !== 'GET' || path !== '/ratings')
+    } else if (req.method !== 'GET' || !['/ratings', '/ratings/export'].includes(path))
       return new Response(null, { status: 404 })
     return env.LEAGUE.get(env.LEAGUE.idFromName('yugioh')).fetch(req)
   },
@@ -35,6 +41,23 @@ export class League {
       'CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,owner TEXT,revision INTEGER,body TEXT, date TEXT); CREATE TABLE IF NOT EXISTS players(key TEXT PRIMARY KEY,id TEXT,name TEXT,rating INTEGER); CREATE TABLE IF NOT EXISTS entries(event TEXT,key TEXT,delta INTEGER DEFAULT 0,PRIMARY KEY(event,key)); CREATE INDEX IF NOT EXISTS entries_player ON entries(key); CREATE INDEX IF NOT EXISTS events_date ON events(date,id); CREATE TABLE IF NOT EXISTS revisions(event TEXT,revision INTEGER,body TEXT,PRIMARY KEY(event,revision)); CREATE TABLE IF NOT EXISTS aliases(alias TEXT PRIMARY KEY,key TEXT);',
     )
     this.sql.exec('CREATE INDEX IF NOT EXISTS players_public_id ON players(id)')
+    if (!this.sql.exec('PRAGMA table_info(entries)').toArray().some(column => column.name === 'wins')) {
+      this.storage.transactionSync(() => {
+        this.sql.exec('ALTER TABLE entries ADD COLUMN wins INTEGER NOT NULL DEFAULT 0')
+        this.sql.exec('ALTER TABLE players ADD COLUMN wins INTEGER NOT NULL DEFAULT 0')
+        this.sql.exec(`
+          UPDATE entries SET wins = tally.wins FROM (
+            SELECT events.id AS event, aliases.key, count(*) AS wins
+            FROM events, json_each(events.body, '$.matches') AS match
+            JOIN aliases ON aliases.alias = events.owner || '/' ||
+              json_extract(match.value, CASE json_extract(match.value, '$[2]')
+                WHEN 1 THEN '$[0]' WHEN 0 THEN '$[1]' END)
+            GROUP BY events.id, aliases.key
+          ) AS tally WHERE entries.event = tally.event AND entries.key = tally.key
+        `)
+        this.sql.exec('UPDATE players SET wins=COALESCE((SELECT sum(wins) FROM entries WHERE entries.key=players.key),0)')
+      })
+    }
     const legacyPlayers = this.sql
       .exec("SELECT key, id FROM players WHERE id GLOB 'C-*'")
       .toArray()
@@ -64,14 +87,26 @@ export class League {
   async fetch(req) {
     const sql = this.sql
     if (req.method === 'GET') {
-      const p = new URL(req.url).searchParams
+      const url = new URL(req.url)
+      if (url.pathname === '/ratings/export')
+        return Response.json(sql.exec(`${rankedPlayers} ORDER BY position`).toArray())
+      const p = url.searchParams
+      const q = p.get('q') || ''
+      const pageSize = p.has('pageSize')
+        ? Math.min(50, Math.max(1, Number.parseInt(p.get('pageSize'), 10) || 1))
+        : 50
+      const offset = Math.max(0, (Number.parseInt(p.get('page'), 10) || 1) - 1) * pageSize
       const rows = sql.exec(
-        'SELECT * FROM (SELECT rank() OVER(ORDER BY rating DESC) position,id,name,rating FROM players WHERE EXISTS (SELECT 1 FROM entries WHERE entries.key=players.key)) WHERE instr(lower(name),lower(?)) OR instr(lower(id),lower(?)) ORDER BY rating DESC,name,id LIMIT 51 OFFSET ?',
-        p.get('q') || '',
-        p.get('q') || '',
-        50 * Math.max(0, Number.parseInt(p.get('page')) - 1 || 0),
-      )
-      return Response.json(rows.toArray())
+        `SELECT * FROM (${rankedPlayers}) WHERE ${matchesSearch} ORDER BY position LIMIT ? OFFSET ?`,
+        q, q, p.has('pageSize') ? pageSize : 51, Number.isSafeInteger(offset) ? offset : 0,
+      ).toArray()
+      if (!p.has('pageSize')) return Response.json(rows)
+      const { total } = sql.exec(
+        `SELECT count(*) AS total FROM players
+         WHERE EXISTS (SELECT 1 FROM entries WHERE entries.key=players.key)
+         AND (${matchesSearch})`, q, q,
+      ).one()
+      return Response.json({ rows, total })
     }
     try {
       const event = await req.json()
@@ -136,7 +171,7 @@ export class League {
             )
           } else {
             sql.exec(
-              'INSERT INTO players VALUES(?,?,?,2500)',
+              'INSERT INTO players(key,id,name,rating) VALUES(?,?,?,2500)',
               key, p.official || this.allocateCircuitId(key), p.name,
             )
           }
@@ -145,15 +180,14 @@ export class League {
         const start = old && old.date < event.date ? old.date : event.date
         const suffix = sql
           .exec(
-            'SELECT entries.key,sum(delta) change FROM entries JOIN events ON events.id=entries.event WHERE date>=? GROUP BY entries.key',
+            'SELECT entries.key,sum(delta) change,sum(wins) wins FROM entries JOIN events ON events.id=entries.event WHERE date>=? GROUP BY entries.key',
             start,
           )
           .toArray()
-        for (const { key, change } of suffix)
+        for (const { key, change, wins } of suffix)
           sql.exec(
-            'UPDATE players SET rating=rating-? WHERE key=?',
-            change,
-            key,
+            'UPDATE players SET rating=rating-?, wins=wins-? WHERE key=?',
+            change, wins, key,
           )
         sql.exec(
           'DELETE FROM entries WHERE event IN (SELECT id FROM events WHERE date>=?)',
@@ -188,7 +222,7 @@ export class League {
                 row.owner + '/' + p.local,
               )
               .one()
-            participants.set(p.local, { ...player, initial: player.rating })
+            participants.set(p.local, { ...player, initial: player.rating, wins: 0 })
           }
           for (const [a, b, score] of e.matches) {
             const left = participants.get(a),
@@ -203,16 +237,16 @@ export class League {
             )
             left.rating += delta
             right.rating -= delta
+            if (score === 1) left.wins++
+            if (score === 0) right.wins++
           }
-          for (const { key, rating, initial } of participants.values()) {
+          for (const { key, rating, initial, wins } of participants.values()) {
             sql.exec(
-              'INSERT INTO entries(event,key,delta) VALUES(?,?,?)',
-              e.id,
-              key,
-              rating - initial,
+              'INSERT INTO entries(event,key,delta,wins) VALUES(?,?,?,?)',
+              e.id, key, rating - initial, wins,
             )
-            if (rating !== initial)
-              sql.exec('UPDATE players SET rating=? WHERE key=?', rating, key)
+            if (rating !== initial || wins)
+              sql.exec('UPDATE players SET rating=?, wins=wins+? WHERE key=?', rating, wins, key)
           }
         }
         return Response.json({ revision })

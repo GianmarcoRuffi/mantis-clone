@@ -7,3 +7,6 @@ class_name = "League"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["League"]
+
+[assets]
+directory = "./.generated-assets"

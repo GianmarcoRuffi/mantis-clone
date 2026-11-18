@@ -163,8 +163,9 @@ Per la copia di test: `DATABASE_URL=file:./test.db npx prisma migrate deploy`.
 ## Classifica generale
 
 Il servizio in `rating-service` espone la pagina pubblica e registra gli invii
-Yu-Gi-Oh! in un Durable Object SQLite. Per provarlo con Wrangler 4, eseguire
-`npx wrangler@4 dev` da quella directory. Configurare il segreto `ORGANIZERS`
+Yu-Gi-Oh! in un Durable Object SQLite. Prima di avviare o distribuire il Worker,
+eseguire `npm run build:rating-assets` da `mantis-clone` per preparare PDFKit e il
+font del download. Per provarlo, eseguire `npx wrangler@4 dev` da `rating-service`. Configurare il segreto `ORGANIZERS`
 come oggetto JSON che associa ogni organizzatore a un token distinto. In locale
 usare un file privato `.dev.vars`. Sul server usare `wrangler secret put ORGANIZERS`.
 Per pubblicare il Worker eseguire `wrangler deploy` nella stessa directory.

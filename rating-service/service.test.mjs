@@ -74,16 +74,20 @@ test('pagina pubblica e ricerca per ID', async () => {
       document.documentElement.scrollWidth === window.innerWidth
     ), 'La pagina mobile deve contenere anche gli ID lunghi')
 
-    await page.getByRole('link', { name: /Successiva/ }).click()
-    await page.getByText('Test B').waitFor()
-    assert.equal(await page.locator('tbody tr').count(), 2)
-    assert.equal(new URL(page.url()).searchParams.get('page'), '2')
+    await page.getByRole('link', { name: '3', exact: true }).click()
+    await page.waitForURL('**/#3')
+    await page.reload()
+    await page.locator('[aria-current="page"]').filter({ hasText: /^3$/ }).waitFor()
+    await page.locator('tbody tr').first().waitFor()
+    assert.ok(await page.locator('tbody tr').evaluateAll(rows =>
+      rows.length > 0 && rows.at(-1).getBoundingClientRect().bottom <= innerHeight
+    ))
 
-    await page.getByLabel('Nome o ID').fill('000000000')
+    await page.getByLabel('Nome o ID').fill('000000001')
     await page.getByRole('button', { name: 'Cerca', exact: true }).click()
-    await page.getByText('Test A').waitFor()
+    await page.getByText('Test B').waitFor()
     assert.equal(await page.locator('tbody tr').count(), 1)
-    assert.equal(new URL(page.url()).searchParams.get('page'), null)
+    assert.equal(new URL(page.url()).hash, '#1')
 
     await page.getByLabel('Nome o ID').fill('NessunGiocatoreConQuestoNome')
     await page.getByRole('button', { name: 'Cerca', exact: true }).click()
@@ -127,7 +131,7 @@ test('ID temporanei, omonimi e successivo collegamento ufficiale', async () => {
   assert.equal((await submit('second', linked)).status, 200)
   assert.deepEqual(
     (await ratings()).map((r) => r.position),
-    [1, 1],
+    [1, 2],
   )
   assert.ok(
     (await ratings()).some((r) => r.id === '0123456789' && r.rating === 2500),
@@ -169,4 +173,25 @@ test('paginazione e posizione globale dopo la ricerca', async () => {
     (await fetch(new Request('http://local/ratings?' + query))).json()
   assert.equal((await read('page=2')).length, 5)
   assert.equal((await read('q=100000001'))[0].position, 55)
+  const filtered = await read('q=Fixture&page=3&pageSize=10')
+  assert.equal(filtered.total, 55)
+  assert.deepEqual(filtered.rows.map(row => row.position), [21,22,23,24,25,26,27,28,29,30])
+  assert.deepEqual(await read('page=99&pageSize=10'), {rows: [],total:55})
+  const full = await (await fetch(new Request('http://local/ratings/export?q=Fixture+0'))).json()
+  assert.equal(full.length, 55)
+})
+
+test('le vittorie risolvono i pari rating e sono ricostruite per i tornei esistenti', async () => {
+  const { db, event, post, ratings, reopen } = fixture()
+  const tournament = { ...event('tied', 1, [1, 0]), tier: 'Local' }
+  tournament.players.push({ local: 'C', name: 'Alfa', official: '0123456789' })
+  assert.equal((await post(tournament)).status, 200)
+  const expected = [[1,'Test A',2500], [2,'Test B',2500], [3,'Alfa',2500]]
+  const ordered = async () => (await ratings()).map(row => [row.position,row.name,row.rating])
+  assert.deepEqual(await ordered(), expected)
+  db.exec('ALTER TABLE entries DROP COLUMN wins; ALTER TABLE players DROP COLUMN wins;')
+  reopen()
+  assert.deepEqual(await ordered(), expected)
+  assert.equal((await post({ ...tournament, base: 1, matches: [['A','B',0.5]] })).status, 200)
+  assert.deepEqual(await ordered(), [[1,'Alfa',2500], [2,'Test A',2500], [3,'Test B',2500]])
 })

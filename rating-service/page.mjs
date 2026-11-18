@@ -21,26 +21,35 @@ export const page = `<!doctype html>
 
       *, *::before, *::after { box-sizing: border-box; }
       [hidden] { display: none !important; }
-      body { margin: 0; background: var(--canvas); color: var(--ink); }
+      body {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        height: 100dvh;
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+      }
       a { color: inherit; }
       button, input { font: inherit; }
       :focus-visible { outline: 3px solid #448129; outline-offset: 3px; }
 
       .frame {
-        width: min(70rem, calc(100% - 2 * clamp(1rem, 4vw, 3rem)));
+        width: min(48rem, calc(100% - 1.5rem));
         margin-inline: auto;
       }
       .site-header {
+        flex: none;
         background: var(--forest);
         border-bottom: 3px solid #94c460;
         color: #f6f9ee;
       }
       .header-content {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(15rem, 23rem);
+        grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem);
         align-items: center;
-        gap: 1rem 2rem;
-        padding-block: .9rem;
+        gap: .55rem 1rem;
+        padding-block: .7rem;
       }
       .heading {
         display: flex;
@@ -75,18 +84,20 @@ export const page = `<!doctype html>
       .brand-mark span:nth-child(2) { height: 70%; }
       .brand-mark span:nth-child(3) { height: 100%; }
 
-      main { padding-block: clamp(.5rem, 2vw, 1.1rem) 2rem; }
+      main { flex: 1 0 0; min-height: 0; padding-block: .65rem; }
       .standings {
         overflow-wrap: anywhere;
+        box-shadow: 0 .35rem 1.1rem #273d2a0d;
         border: 1px solid var(--line);
         border-radius: .55rem;
         background: var(--panel);
       }
-      .search { display: flex; gap: .45rem; min-width: 0; }
+      .toolbar, .search { display: flex; gap: .4rem; min-width: 0; }
+      .search { flex: 1; }
       .search-field { flex: 1 1 12rem; position: relative; min-width: 0; }
       .search-field svg {
         position: absolute;
-        inset: .8rem auto auto .75rem;
+        inset: .72rem auto auto .75rem;
         width: 1rem;
         height: 1rem;
         color: var(--muted);
@@ -94,7 +105,7 @@ export const page = `<!doctype html>
       }
       .search-field input {
         width: 100%;
-        min-height: 2.65rem;
+        min-height: 2.45rem;
         padding: .5rem .7rem .5rem 2.15rem;
         border: 1px solid #becbbc;
         border-radius: .5rem;
@@ -106,8 +117,8 @@ export const page = `<!doctype html>
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-height: 2.65rem;
-        padding: .45rem .9rem;
+        min-height: 2.45rem;
+        padding: .35rem .75rem;
         border: 1px solid transparent;
         border-radius: .5rem;
         background: var(--forest);
@@ -119,6 +130,22 @@ export const page = `<!doctype html>
       .button:hover { background: #2c4937; }
       .search .button { background: var(--accent); color: var(--forest); }
       .search .button:hover { background: #d6fa9f; }
+      #export-pdf {
+        flex: none;
+        border-color: #669072;
+        background: #254437;
+        white-space: nowrap;
+        font-size: .88rem;
+      }
+      #export-pdf:hover { background: #365945; }
+      #export-pdf:disabled { cursor: wait; opacity: .7; }
+      .export-status {
+        grid-column: 1 / -1;
+        margin: 0;
+        color: #e0ecd9;
+        font-size: .8rem;
+      }
+      .export-status:empty { display: none; }
       .site-header :focus-visible { outline-color: var(--accent); }
       .button.secondary { border-color: #c6d2c3; background: var(--panel); color: var(--forest); }
       .button.secondary:hover { background: var(--table-head); }
@@ -129,31 +156,34 @@ export const page = `<!doctype html>
         border-collapse: collapse;
         font-variant-numeric: tabular-nums;
       }
-      .position-col { width: 7rem; }
-      .id-col { width: 36%; }
-      .rating-col { width: 7.75rem; }
-      th, td { padding: .57rem 1rem; text-align: left; }
-      tr > :first-child { padding-inline-start: clamp(1rem, 4.5vw, 2rem); }
-      tr > :last-child { padding-inline-end: clamp(1rem, 4.5vw, 2rem); }
+      .standings { --row-height: 2.35rem; }
+      .position-col { width: 4.2rem; }
+      .id-col { width: 13.2rem; }
+      .rating-col { width: 5rem; }
+      th, td { padding: 0 .52rem; text-align: left; }
+      tr > :first-child { padding-inline-start: .65rem; }
+      tr > :last-child { padding-inline-end: .65rem; }
       thead { background: var(--table-head); color: #394c3e; }
       tbody { line-height: 1.26; }
       thead th {
+        height: 2rem;
         border-bottom: 1px solid var(--line);
         font-size: .69rem;
         font-weight: 780;
         letter-spacing: .075em;
         text-transform: uppercase;
       }
-      thead th:first-child { padding-inline-end: .25rem; white-space: nowrap; }
-      tbody tr + tr { border-top: 1px solid var(--line); }
-      tbody tr:hover { background: #f8faf6; }
+      tbody tr { height: var(--row-height); }
+      tbody td, tbody th { box-shadow: 0 -1px var(--line) inset; }
+      tbody tr:last-child td, tbody tr:last-child th { box-shadow: none; }
+      tbody tr:nth-child(even) { background: #f7f9f2; }
+      tbody tr:hover { background: #eef4e9; }
       tbody th { font-weight: 720; }
-      .short-position { display: none; }
       .position {
         display: inline-grid;
         place-items: center;
-        min-width: 2.25rem;
-        padding: .19rem .34rem;
+        min-width: 1.85rem;
+        padding: .16rem .24rem;
         border-inline-start: 2px solid transparent;
         border-radius: .2rem;
         font-size: .87rem;
@@ -164,9 +194,37 @@ export const page = `<!doctype html>
         background: #e5efda;
         color: #264a2c;
       }
-      .player-id { color: var(--muted); font-size: .84rem; font-weight: 500; }
-      .mobile-id { display: none; }
-      .rating { text-align: right; }
+      .player-id { color: var(--muted); font-size: .81rem; font-weight: 500; }
+      .clip {
+        display: block;
+        width: 100%;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      button.clip {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+        text-decoration: underline dotted;
+        text-underline-offset: .18em;
+      }
+      .rating { text-align: right; white-space: nowrap; }
+      dialog {
+        width: min(25rem, calc(100% - 2rem));
+        padding: 1.25rem;
+        border: 1px solid var(--line);
+        border-radius: .65rem;
+        background: var(--panel);
+        color: var(--ink);
+      }
+      dialog::backdrop { background: #10282099; }
+      dialog h2 { margin-top: 0; font-size: 1.15rem; }
+      dialog p { overflow-wrap: anywhere; }
       tbody .rating { font-size: 1.06rem; font-weight: 810; letter-spacing: -.025em; }
 
       .state { padding: clamp(2rem, 6vw, 3.45rem) 1.25rem; text-align: center; }
@@ -186,15 +244,39 @@ export const page = `<!doctype html>
       .results-footer {
         display: flex;
         align-items: center;
+        justify-content: center;
         flex-wrap: wrap;
-        justify-content: space-between;
-        gap: .85rem;
-        padding: .9rem clamp(1rem, 4.5vw, 2rem);
+        gap: .2rem .55rem;
+        min-height: 3.1rem;
+        padding: .35rem .55rem;
         border-top: 1px solid var(--line);
         color: var(--muted);
-        font-size: .86rem;
+        font-size: .8rem;
       }
-      .results-footer nav { display: flex; flex-wrap: wrap; gap: .45rem; }
+      .results-footer.is-empty { visibility: hidden; border-top-color: transparent; }
+      .results-footer nav {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: .18rem;
+      }
+      .page-link {
+        display: grid;
+        place-items: center;
+        min-width: 1.95rem;
+        min-height: 1.95rem;
+        padding-inline: .2rem;
+        border: 1px solid transparent;
+        border-radius: 1.15rem;
+        color: var(--forest);
+        font-weight: 720;
+        text-decoration: none;
+        font-variant-numeric: tabular-nums;
+      }
+      a.page-link:hover { border-color: var(--line); background: var(--table-head); }
+      .page-link[aria-current] { background: var(--forest); color: #fff; }
+      .page-link[aria-disabled] { color: #647367; }
+      .ellipsis { width: .85rem; text-align: center; }
       .reset { font-weight: 720; text-underline-offset: .2em; }
       .sr-only {
         position: absolute;
@@ -205,24 +287,26 @@ export const page = `<!doctype html>
         white-space: nowrap;
       }
 
-      @media (max-width: 42rem) {
+      @media (max-width: 41rem) {
         .header-content {
           grid-template-columns: minmax(0, 1fr);
-          gap: .65rem;
-          padding-block: .63rem .7rem;
+          padding-block: .52rem .6rem;
         }
-        .position-col { width: 3.65rem; }
-        .full-position { display: none; }
-        .short-position { display: inline; }
-        .rating-col { width: 4.25rem; }
-        .id-col, .desktop-id { display: none; }
-        .mobile-id { display: block; margin-top: .12rem; font-size: .74rem; }
-        thead th { padding-block: .43rem; }
-        th, td { padding: .43rem .3rem; }
-        tr > :first-child { padding-inline-start: .65rem; }
-        tr > :last-child { padding-inline-end: .65rem; }
+        .position-col { width: 2.65rem; }
+        .id-col { width: 4.75rem; }
+        .rating-col { width: 3.75rem; }
+        th, td { padding-inline: .25rem; }
+        tr > :first-child { padding-inline-start: .36rem; }
+        tr > :last-child { padding-inline-end: .4rem; }
+        .player-id { font-size: .71rem; }
         thead th { letter-spacing: 0; }
-        tbody .rating { font-size: 1rem; }
+        tbody th { font-size: .875rem; }
+        tbody .rating { font-size: .95rem; }
+        .page-link { min-width: 1.65rem; }
+      }
+      @media (max-width: 22rem) {
+        .search-field svg { display: none; }
+        .search-field input { padding-inline-start: .6rem; }
       }
     </style>
   </head>
@@ -236,30 +320,31 @@ export const page = `<!doctype html>
             <p>Giocatori Goat Format</p>
           </div>
         </div>
-        <form class="search" action="/" role="search">
-          <div class="search-field">
-            <label class="sr-only" for="query">Nome o ID</label>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>
-            </svg>
-            <input type="search" name="q" id="query" placeholder="Nome o ID" />
-          </div>
-          <button class="button">Cerca</button>
-        </form>
+        <div class="toolbar">
+          <form class="search" action="/" role="search">
+            <div class="search-field">
+              <label class="sr-only" for="query">Nome o ID</label>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>
+              </svg>
+              <input type="search" name="q" id="query" placeholder="Nome o ID" />
+            </div>
+            <button class="button">Cerca</button>
+          </form>
+          <button class="button" type="button" id="export-pdf">Scarica PDF</button>
+        </div>
+        <p class="export-status" role="status"></p>
       </div>
     </header>
     <main class="frame">
       <section class="standings" aria-labelledby="standings-title">
         <table aria-label="Classifica giocatori">
-          <colgroup><col class="position-col" /><col /><col class="id-col" /><col class="rating-col" /></colgroup>
+          <colgroup><col class="position-col" /><col class="id-col" /><col /><col class="rating-col" /></colgroup>
           <thead>
             <tr>
-              <th scope="col" aria-label="Posizione">
-                <span class="full-position" aria-hidden="true">Posizione</span>
-                <span class="short-position" aria-hidden="true">Pos.</span>
-              </th>
+              <th scope="col" aria-label="Posizione">Pos.</th>
+              <th scope="col">ID</th>
               <th scope="col">Giocatore</th>
-              <th scope="col" class="desktop-id">ID</th>
               <th scope="col" class="rating">Rating</th>
             </tr>
           </thead>
@@ -280,23 +365,23 @@ export const page = `<!doctype html>
         </div>
         <noscript><p class="state">Attiva JavaScript per visualizzare la classifica.</p></noscript>
 
-        <footer class="results-footer" hidden>
-          <span class="page-number"></span>
+        <footer class="results-footer is-empty">
+          <span class="sr-only page-number" role="status"></span>
           <a class="reset" href="/" hidden>Azzera ricerca</a>
           <nav aria-label="Pagine della classifica"></nav>
         </footer>
       </section>
     </main>
+    <dialog id="player-detail" aria-labelledby="detail-title">
+      <h2 id="detail-title"></h2>
+      <p></p>
+      <form method="dialog"><button class="button secondary">Chiudi</button></form>
+    </dialog>
     <script type="module">
-      const pageSize = 50;
-      const params = new URLSearchParams(location.search);
-      const search = (params.get("q") ?? "").trim();
-      const requested = params.get("page") ?? "1";
-      const number = Number(requested);
-      const currentPage = /^[0-9]+$/.test(requested) && number >= 1 &&
-        Number.isSafeInteger(number * pageSize) ? number : 1;
-
       const input = document.querySelector("#query");
+      const main = document.querySelector("main");
+      const standings = document.querySelector(".standings");
+      const tableHead = document.querySelector("thead");
       const tableBody = document.querySelector("tbody");
       const state = document.querySelector(".state");
       const detail = state.querySelector("p");
@@ -306,21 +391,59 @@ export const page = `<!doctype html>
       const pageNumber = footer.querySelector(".page-number");
       const reset = footer.querySelector(".reset");
       const navigation = footer.querySelector("nav");
+      const playerDetail = document.querySelector("#player-detail");
+      const exportButton = document.querySelector("#export-pdf");
+      const exportStatus = document.querySelector(".export-status");
 
-      input.value = search;
-      input.form.addEventListener("submit", () => { input.value = input.value.trim(); });
+      let request = null;
+      let loadedKey = "";
+      let frame = 0;
+      let previousSearch = null;
 
-      function queryFor(page) {
-        const query = new URLSearchParams();
-        if (search) query.set("q", search);
-        if (page !== 1) query.set("page", page);
-        return query.size ? "?" + query : "";
+      function readView() {
+        const params = new URLSearchParams(location.search);
+        const requested = location.hash.slice(1) || params.get("page") || "1";
+        const number = Number(requested);
+        return {
+          search: (params.get("q") ?? "").trim(),
+          page: /^[0-9]+$/.test(requested) && number >= 1
+            ? Math.min(number, Math.floor(Number.MAX_SAFE_INTEGER / 50))
+            : 1,
+        };
       }
 
-      function link(label, href) {
-        const element = document.createElement("a");
-        element.className = "button secondary";
-        element.textContent = label;
+      function urlFor(search, page) {
+        const params = new URLSearchParams();
+        if (search) params.set("q", search);
+        return (params.size ? "/?" + params : "/") + "#" + page;
+      }
+
+      function replaceUrl(view, page) {
+        const url = urlFor(view.search, page);
+        if (location.pathname + location.search + location.hash !== url) {
+          history.replaceState(null, "", url);
+        }
+      }
+
+      function pageSize() {
+        const rowHeight = parseFloat(getComputedStyle(standings).getPropertyValue("--row-height"))
+          * parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const bottom = main.getBoundingClientRect().bottom;
+        const bottomPadding = parseFloat(getComputedStyle(main).paddingBottom);
+        const usableHeight = bottom - bottomPadding - tableHead.getBoundingClientRect().bottom
+          - footer.getBoundingClientRect().height - 2;
+        return Math.min(50, Math.max(1, Math.floor(usableHeight / rowHeight)));
+      }
+
+      function textElement(tag, className, value) {
+        const element = document.createElement(tag);
+        element.className = className;
+        element.textContent = value;
+        return element;
+      }
+
+      function link(label, href, className = "button secondary") {
+        const element = textElement("a", className, label);
         element.href = href;
         return element;
       }
@@ -334,71 +457,182 @@ export const page = `<!doctype html>
         actions.hidden = !action;
       }
 
-      function textElement(tag, className, value) {
-        const element = document.createElement(tag);
-        element.className = className;
-        element.textContent = value;
-        return element;
-      }
-
       function renderRow(player) {
         const row = document.createElement("tr");
         const rank = textElement("span", "position", player.position);
         rank.dataset.rank = player.position;
         row.insertCell().append(rank);
 
-        const name = textElement("th", "player-name", player.name);
+        const id = row.insertCell();
+        id.className = "player-id";
+        id.append(textElement("span", "clip", player.id));
+
+        const name = document.createElement("th");
         name.scope = "row";
-        name.append(textElement("span", "player-id mobile-id", player.id));
+        name.append(textElement("span", "clip", player.name));
         row.append(name);
-        row.append(textElement("td", "player-id desktop-id", player.id));
         row.append(textElement("td", "rating", player.rating));
         return row;
       }
 
-      function renderResults(rows) {
-        tableBody.replaceChildren(...rows.slice(0, pageSize).map(renderRow));
-        if (rows.length === 0) {
-          if (currentPage > 1) {
-            showState("Nessun giocatore in questa pagina", "", link("Torna alla prima pagina", "/" + queryFor(1)));
-          } else if (search) {
-            showState("Nessun giocatore trovato", "Prova un altro nome o ID.", link("Azzera ricerca", "/"));
-          } else {
-            showState("Nessun torneo pubblicato", "I giocatori compariranno dopo l’invio dei risultati del primo torneo.");
+      function addDisclosures() {
+        for (const label of tableBody.querySelectorAll("span.clip")) {
+          if (label.scrollWidth <= label.clientWidth) continue;
+          const button = textElement("button", "clip", label.textContent);
+          button.type = "button";
+          button.setAttribute("aria-haspopup", "dialog");
+          const field = label.closest("th") ? "Giocatore" : "ID";
+          button.addEventListener("click", () => {
+            playerDetail.querySelector("h2").textContent = field;
+            playerDetail.querySelector("p").textContent = label.textContent;
+            playerDetail.showModal();
+          });
+          label.replaceWith(button);
+        }
+      }
+
+      function pageArrow(label, arrow, search, target, disabled) {
+        const control = disabled
+          ? textElement("span", "page-link", arrow)
+          : link(arrow, urlFor(search, target), "page-link");
+        control.setAttribute("aria-label", label);
+        if (disabled) control.setAttribute("aria-disabled", "true");
+        return control;
+      }
+
+      function renderNavigation(view, lastPage, restoreFocus) {
+        const selected = view.page;
+        const pages = lastPage <= 7
+          ? Array.from({ length: lastPage }, (_, index) => index + 1)
+          : [...new Set([1, Math.max(1, selected - 1), selected, Math.min(lastPage, selected + 1), lastPage])]
+            .sort((left, right) => left - right);
+
+        navigation.replaceChildren(pageArrow("Precedente", "‹", view.search, selected - 1, selected === 1));
+        let previous = 0;
+        for (const page of pages) {
+          if (page === previous + 2) navigation.append(link(page - 1, urlFor(view.search, page - 1), "page-link"));
+          if (page > previous + 2) {
+            const ellipsis = textElement("span", "ellipsis", "…");
+            ellipsis.setAttribute("aria-hidden", "true");
+            navigation.append(ellipsis);
           }
+          const control = link(page, urlFor(view.search, page), "page-link");
+          if (page === selected) control.setAttribute("aria-current", "page");
+          navigation.append(control);
+          previous = page;
+        }
+        navigation.append(pageArrow("Successiva", "›", view.search, selected + 1, selected === lastPage));
+        reset.hidden = !view.search;
+        footer.classList.remove("is-empty");
+        pageNumber.textContent = "Pagina " + selected + " di " + lastPage;
+        if (restoreFocus) navigation.querySelector("[aria-current]")?.focus();
+      }
+
+      function renderResults(rows, view, lastPage, restoreNavigationFocus) {
+        tableBody.replaceChildren(...rows.map(renderRow));
+        if (rows.length) {
+          state.hidden = true;
+          addDisclosures();
+          renderNavigation(view, lastPage, restoreNavigationFocus);
           return;
         }
 
-        state.hidden = true;
-        const hasNext = rows.length > pageSize;
-        const paginated = currentPage > 1 || hasNext;
-        footer.hidden = !search && !paginated;
-        pageNumber.hidden = !paginated;
-        pageNumber.textContent = "Pagina " + currentPage;
-        reset.hidden = !search;
-        navigation.replaceChildren();
-        navigation.hidden = !paginated;
-        if (currentPage > 1) navigation.append(link("Precedente", "/" + queryFor(currentPage - 1)));
-        if (hasNext) navigation.append(link("Successiva", "/" + queryFor(currentPage + 1)));
-      }
-
-      async function load() {
-        tableBody.setAttribute("aria-busy", "true");
-        footer.hidden = true;
-        showState("Caricamento della classifica…");
-        try {
-          const response = await fetch("/ratings" + queryFor(currentPage));
-          if (!response.ok) throw new Error("Classifica indisponibile");
-          renderResults(await response.json());
-        } catch {
-          const retry = textElement("button", "button secondary", "Riprova");
-          retry.type = "button";
-          retry.addEventListener("click", load);
-          showState("Classifica temporaneamente indisponibile", "", retry);
-        } finally {
-          tableBody.setAttribute("aria-busy", "false");
+        footer.classList.add("is-empty");
+        if (view.search) {
+          showState("Nessun giocatore trovato", "Prova un altro nome o ID.", link("Azzera ricerca", "/#1"));
+        } else {
+          showState("Nessun torneo pubblicato", "I giocatori compariranno dopo l’invio dei risultati del primo torneo.");
         }
       }
+
+      async function load(force = false) {
+        const view = readView();
+        replaceUrl(view, view.page);
+        if (view.search !== previousSearch) {
+          input.value = view.search;
+          previousSearch = view.search;
+        }
+        const size = pageSize();
+        const key = urlFor(view.search, view.page) + "/" + size;
+        if (!force && key === loadedKey) {
+          addDisclosures();
+          return;
+        }
+        loadedKey = key;
+
+        const restoreNavigationFocus = navigation.contains(document.activeElement);
+        request?.abort();
+        const controller = new AbortController();
+        request = controller;
+        tableBody.replaceChildren();
+        tableBody.setAttribute("aria-busy", "true");
+        footer.classList.add("is-empty");
+        showState("Caricamento della classifica…");
+
+        try {
+          for (;;) {
+            const query = new URLSearchParams({ page: view.page, pageSize: size });
+            if (view.search) query.set("q", view.search);
+            const response = await fetch("/ratings?" + query, { signal: controller.signal });
+            if (!response.ok) throw new Error("Classifica indisponibile");
+            const { rows, total } = await response.json();
+            if (controller.signal.aborted || urlFor(view.search, view.page) !== location.pathname + location.search + location.hash) return;
+            if (!Array.isArray(rows) || !Number.isSafeInteger(total) || total < 0) {
+              throw new Error("Classifica non valida");
+            }
+            const lastPage = Math.max(1, Math.ceil(total / size));
+            if (view.page <= lastPage) {
+              renderResults(rows, view, lastPage, restoreNavigationFocus);
+              break;
+            }
+            view.page = lastPage;
+            loadedKey = urlFor(view.search, view.page) + "/" + size;
+            replaceUrl(view, view.page);
+          }
+        } catch {
+          if (controller.signal.aborted) return;
+          const retry = textElement("button", "button secondary", "Riprova");
+          retry.type = "button";
+          retry.addEventListener("click", () => load(true));
+          showState("Classifica temporaneamente indisponibile", "", retry);
+        } finally {
+          if (request === controller) tableBody.setAttribute("aria-busy", "false");
+        }
+      }
+
+      function scheduleLoad() {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => load());
+      }
+
+      input.form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const search = input.value.trim();
+        input.value = search;
+        const url = urlFor(search, 1);
+        if (location.pathname + location.search + location.hash !== url) {
+          history.pushState(null, "", url);
+        }
+        load(true);
+      });
+      addEventListener("popstate", scheduleLoad);
+      addEventListener("hashchange", scheduleLoad);
+      const layout = new ResizeObserver(scheduleLoad);
+      for (const element of [main, tableHead, footer]) layout.observe(element);
+
+      exportButton.addEventListener("click", async () => {
+        exportButton.disabled = true;
+        exportStatus.textContent = "Preparazione PDF…";
+        try {
+          const { downloadRatingsPdf } = await import("/assets/ratings-pdf.mjs");
+          await downloadRatingsPdf();
+          exportStatus.textContent = "PDF pronto.";
+        } catch {
+          exportStatus.textContent = "Download non riuscito. Riprova.";
+        } finally {
+          exportButton.disabled = false;
+        }
+      });
 
       load();
     </script>
