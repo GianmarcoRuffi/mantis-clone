@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import worker, { League } from './worker.mjs'
 export function fixture() {
   const db = new DatabaseSync(':memory:')
-  const league = new League({
+  const context = {
     storage: {
       sql: {
         exec(query, ...args) {
@@ -26,7 +26,8 @@ export function fixture() {
         }
       },
     },
-  })
+  }
+  let league = new League(context)
   const fetch = (req) =>
     worker.fetch(req, {
       ORGANIZERS: '{"shop":"test","other":"second"}',
@@ -56,5 +57,8 @@ export function fixture() {
     )
   const ratings = async () =>
     await (await fetch(new Request('http://local/ratings'))).json()
-  return { fetch, event, post, ratings }
+  return {
+    fetch, event, post, ratings, db,
+    reopen() { league = new League(context) },
+  }
 }

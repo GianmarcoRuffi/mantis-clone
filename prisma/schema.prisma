@@ -25,7 +25,7 @@ model Player {
 /// Updated by the SQLite triggers on Player.
 model TemporaryUdeSequence {
   id         Int @id
-  nextNumber Int
+  nextNumber BigInt
 }
 
 model Tournament {

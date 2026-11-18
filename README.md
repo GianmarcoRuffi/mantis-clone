@@ -68,6 +68,10 @@ Il comando di preparazione si ferma se la copia esiste. La rimozione esplicita c
 
 ## Gestione del torneo
 
+Se lasci vuoto il campo UDE / Konami ID nella scheda Giocatori o durante
+l’iscrizione, Mantis assegna un codice temporaneo locale. La sequenza parte
+da `A00000000`, arriva a `Z00000000` e riparte da `A00000001`.
+
 La scheda **Iscritti** raccoglie le iscrizioni; **Torneo** presenta abbinamenti e
 classifica a sinistra, comandi e inserimento risultati a destra, come nel Mantis
 originale. Seleziona una riga o un numero di tavolo per registrare il vincitore,
@@ -169,7 +173,9 @@ In Mantis impostare `RATING_SERVICE_URL` e `RATING_TOKEN` nell'ambiente server,
 applicare le migrazioni Prisma e rigenerare il client. Chiudere il torneo,
 verificare data, categoria e identità e confermare l'invio. Per un giocatore
 già registrato presso un altro organizzatore, riportare il suo ID di circuito
-prima della conferma. Dopo una riapertura la classifica cambia soltanto al nuovo
+prima della conferma. Il codice pubblico assegnato in assenza di un ID ufficiale
+ha quattro cifre, una lettera e altre quattro cifre, per esempio `2601X9149`.
+Dopo una riapertura la classifica cambia soltanto al nuovo
 invio. Un errore di rete permette di riprovare con gli stessi risultati.
 
 Test del motore con `npm run test:rules`. Test del servizio e del browser con

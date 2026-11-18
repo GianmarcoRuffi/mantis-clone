@@ -108,6 +108,7 @@ test('ID temporanei, omonimi e successivo collegamento ufficiale', async () => {
   const first = { ...event('first', 1, []), players: roster() }
   assert.equal((await submit('test', first)).status, 200)
   const circuit = (await ratings())[0].id
+  assert.match(circuit, /^\d{4}[A-Z]\d{4}$/)
   const second = { ...event('second', 2, []), players: roster() }
   assert.equal((await submit('second', second)).status, 200)
   assert.equal((await ratings()).length, 2)
@@ -118,7 +119,7 @@ test('ID temporanei, omonimi e successivo collegamento ufficiale', async () => {
         local: 'else',
         name: 'Giocatore',
         official: '0123456789',
-        link: circuit,
+        link: circuit.toLowerCase(),
       },
     ],
   }
@@ -130,6 +131,29 @@ test('ID temporanei, omonimi e successivo collegamento ufficiale', async () => {
   assert.ok(
     (await ratings()).some((r) => r.id === '0123456789' && r.rating === 2500),
   )
+})
+
+test('i vecchi UUID del circuito cambiano formato e restano collegabili', async () => {
+  const { db, event, post, ratings, reopen } = fixture()
+  const tournament = event('before-upgrade', 1, [1])
+  tournament.players = tournament.players.map(({ local, name }) => ({ local, name }))
+  assert.equal((await post(tournament)).status, 200)
+  const { key } = db.prepare("SELECT key FROM players WHERE name='Test A'").get()
+  db.prepare('DELETE FROM aliases WHERE alias=(SELECT id FROM players WHERE key=?)').run(key)
+  db.prepare('UPDATE players SET id=key WHERE key=?').run(key)
+
+  reopen()
+  const [first] = await ratings()
+  assert.match(first.id, /^\d{4}[A-Z]\d{4}$/)
+  assert.equal(first.rating, 2515)
+  reopen()
+  assert.deepEqual((await ratings())[0], first)
+
+  const followUp = event('after-upgrade', 2, [])
+  followUp.players = [{ local: 'linked', name: 'Test A', link: key }]
+  assert.equal((await post(followUp, 'second')).status, 200)
+  assert.deepEqual((await ratings())[0], first)
+  assert.equal((await ratings()).length, 2)
 })
 
 test('paginazione e posizione globale dopo la ricerca', async () => {

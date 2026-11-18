@@ -10,3 +10,5 @@ La pagina di dettaglio collega i componenti alle server action. Per seguire un c
 | Top 8 | Cerca `generateTop8` e `savePlayoffResult` in `actions.ts` | `npm run test:rules` |
 
 I playoff hanno incontri propri e conservano la classifica Swiss. La chiusura del torneo finalizza i risultati locali. Per modifiche al comportamento successivo alla chiusura consulta anche la [scheda rating](rating.md).
+
+Con il campo UDE vuoto, sia `createPlayer` sia `createAndEnrollPlayer` passano `NULL` a SQLite. I trigger nella [migrazione degli ID temporanei](../../prisma/migrations/20261118160000_letter_first_temporary_ude_ids/migration.sql) assegnano il codice e avanzano la sequenza nella stessa scrittura. [ude-id.ts](../../src/lib/ude-id.ts) riconosce i formati locali nuovi e precedenti per modifica e importazione.
