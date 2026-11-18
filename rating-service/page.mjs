@@ -3,19 +3,19 @@ export const page = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f3f5ed" />
+    <meta name="theme-color" content="#102820" />
     <title>Classifica generale | Mantis</title>
     <style>
       :root {
         color-scheme: light;
-        --canvas: #f3f5ed;
-        --panel: #fff;
+        --canvas: #f4f5ec;
+        --panel: #fdfdf8;
         --ink: #16251d;
         --muted: #526357;
         --line: #dce4d9;
         --forest: #102820;
         --accent: #c4f47b;
-        --table-head: #f0f4ec;
+        --table-head: #eaf0e5;
         font: 1rem/1.5 system-ui, sans-serif;
       }
 
@@ -30,106 +30,59 @@ export const page = `<!doctype html>
         width: min(70rem, calc(100% - 2 * clamp(1rem, 4vw, 3rem)));
         margin-inline: auto;
       }
-      .site-header { background: var(--panel); border-bottom: 1px solid var(--line); }
-      .brand {
-        display: inline-flex;
-        gap: .65rem;
+      .site-header {
+        background: var(--forest);
+        border-bottom: 3px solid #94c460;
+        color: #f6f9ee;
+      }
+      .header-content {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(15rem, 23rem);
         align-items: center;
-        min-height: 4.25rem;
+        gap: 1rem 2rem;
+        padding-block: .9rem;
+      }
+      .heading {
+        display: flex;
+        align-items: center;
+        gap: .7rem;
+      }
+      .heading h1 {
+        margin: 0;
+        font-size: clamp(1.3rem, 3vw, 1.85rem);
+        line-height: 1.15;
         font-weight: 800;
-        font-size: 1.13rem;
-        letter-spacing: -.04em;
-        text-decoration: none;
+        letter-spacing: -.048em;
+      }
+      .heading p {
+        margin: .13rem 0 0;
+        color: #c2d9bb;
+        font-size: .82rem;
       }
       .brand-mark {
-        width: 2rem;
-        height: 2rem;
-        padding: .48rem;
-        border-radius: .45rem;
         display: flex;
-        justify-content: space-between;
+        flex: 0 0 2.35rem;
         align-items: flex-end;
-        background: var(--forest);
+        justify-content: space-between;
+        height: 2.35rem;
+        padding: .55rem;
+        border: 1px solid #5c785b;
+        border-radius: .45rem;
+        background: #244335;
       }
-      .brand-mark span { width: .22rem; border-radius: 1px; background: var(--accent); }
+      .brand-mark span { width: .24rem; border-radius: 1px; background: var(--accent); }
       .brand-mark span:nth-child(1) { height: 42%; }
       .brand-mark span:nth-child(2) { height: 70%; }
       .brand-mark span:nth-child(3) { height: 100%; }
 
-      main { padding-block: clamp(1rem, 4vw, 2.5rem) 3.5rem; }
-      .hero {
-        position: relative;
-        overflow: hidden;
-        isolation: isolate;
-        min-height: 15rem;
-        display: grid;
-        align-content: center;
-        padding: clamp(1.5rem, 5.3vw, 3.6rem);
-        border-radius: 1rem;
-        background: var(--forest);
-        color: #f5faef;
-      }
-      .hero p {
-        margin: 0 0 .9rem;
-        color: #d0efb1;
-        font-size: .78rem;
-        letter-spacing: .13em;
-        font-weight: 750;
-        text-transform: uppercase;
-      }
-      .hero h1 {
-        margin: 0;
-        font-size: clamp(2.25rem, 6.1vw, 4.8rem);
-        line-height: .99;
-        letter-spacing: -.07em;
-        font-weight: 830;
-      }
-      .hero-art {
-        position: absolute;
-        z-index: -1;
-        inset: 0 0 0 56%;
-        color: var(--accent);
-        mask-image: linear-gradient(90deg, transparent, black 30%);
-        pointer-events: none;
-      }
-      .hero-art::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background-image: radial-gradient(circle, #c4f47b45 1px, transparent 1px);
-        background-size: 17px 17px;
-      }
-      .hero-art span {
-        position: absolute;
-        width: 26rem;
-        height: 12rem;
-        top: calc(50% - 6rem + var(--offset));
-        right: -1.75rem;
-        border: 1px solid #c4f47b55;
-        border-radius: 9rem;
-        transform: rotate(-34deg);
-      }
-      .hero-art span:nth-child(1) { --offset: -4rem; }
-      .hero-art span:nth-child(2) { --offset: 0rem; border-color: #c4f47b91; }
-      .hero-art span:nth-child(3) { --offset: 4rem; }
-
+      main { padding-block: clamp(.5rem, 2vw, 1.1rem) 2rem; }
       .standings {
-        margin-top: clamp(1rem, 3vw, 1.85rem);
         overflow-wrap: anywhere;
         border: 1px solid var(--line);
-        border-radius: 1rem;
+        border-radius: .55rem;
         background: var(--panel);
-        box-shadow: 0 8px 28px #18311d08;
       }
-      .tools {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: clamp(1rem, 3.2vw, 1.6rem) clamp(1rem, 4.5vw, 2rem);
-      }
-      .tools h2 { margin: 0; font-size: clamp(1.3rem, 3vw, 1.65rem); letter-spacing: -.055em; }
-      .search { display: flex; gap: .55rem; flex-wrap: wrap; }
+      .search { display: flex; gap: .45rem; min-width: 0; }
       .search-field { flex: 1 1 12rem; position: relative; min-width: 0; }
       .search-field svg {
         position: absolute;
@@ -164,6 +117,9 @@ export const page = `<!doctype html>
         cursor: pointer;
       }
       .button:hover { background: #2c4937; }
+      .search .button { background: var(--accent); color: var(--forest); }
+      .search .button:hover { background: #d6fa9f; }
+      .site-header :focus-visible { outline-color: var(--accent); }
       .button.secondary { border-color: #c6d2c3; background: var(--panel); color: var(--forest); }
       .button.secondary:hover { background: var(--table-head); }
 
@@ -176,12 +132,13 @@ export const page = `<!doctype html>
       .position-col { width: 7rem; }
       .id-col { width: 36%; }
       .rating-col { width: 7.75rem; }
-      th, td { padding: .85rem 1rem; text-align: left; }
+      th, td { padding: .57rem 1rem; text-align: left; }
       tr > :first-child { padding-inline-start: clamp(1rem, 4.5vw, 2rem); }
       tr > :last-child { padding-inline-end: clamp(1rem, 4.5vw, 2rem); }
       thead { background: var(--table-head); color: #394c3e; }
+      tbody { line-height: 1.26; }
       thead th {
-        border-block: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
         font-size: .69rem;
         font-weight: 780;
         letter-spacing: .075em;
@@ -196,20 +153,21 @@ export const page = `<!doctype html>
         display: inline-grid;
         place-items: center;
         min-width: 2.25rem;
-        padding: .2rem .35rem;
-        border: 1px solid #dfe5db;
-        border-radius: .38rem;
-        background: #f1f4ee;
+        padding: .19rem .34rem;
+        border-inline-start: 2px solid transparent;
+        border-radius: .2rem;
         font-size: .87rem;
         font-weight: 790;
       }
-      .position[data-rank="1"] { background: #e2f6c8; border-color: #c5e3a5; }
-      .position[data-rank="2"] { background: #e4efe9; border-color: #cadae0; }
-      .position[data-rank="3"] { background: #f4ecdd; border-color: #e7d9bd; }
+      .position[data-rank="1"], .position[data-rank="2"], .position[data-rank="3"] {
+        border-inline-start-color: #599344;
+        background: #e5efda;
+        color: #264a2c;
+      }
       .player-id { color: var(--muted); font-size: .84rem; font-weight: 500; }
       .mobile-id { display: none; }
       .rating { text-align: right; }
-      tbody .rating { font-size: 1.13rem; font-weight: 810; letter-spacing: -.025em; }
+      tbody .rating { font-size: 1.06rem; font-weight: 810; letter-spacing: -.025em; }
 
       .state { padding: clamp(2rem, 6vw, 3.45rem) 1.25rem; text-align: center; }
       .state-mark {
@@ -248,20 +206,21 @@ export const page = `<!doctype html>
       }
 
       @media (max-width: 42rem) {
-        .brand { min-height: 3.55rem; }
-        .hero { min-height: 11rem; }
-        .hero-art { left: 58%; opacity: .6; }
-        .hero-art span { right: -12rem; }
-        .tools { align-items: stretch; flex-direction: column; gap: .75rem; }
-        .search { flex-wrap: nowrap; }
-        .position-col { width: 4.25rem; }
+        .header-content {
+          grid-template-columns: minmax(0, 1fr);
+          gap: .65rem;
+          padding-block: .63rem .7rem;
+        }
+        .position-col { width: 3.65rem; }
         .full-position { display: none; }
         .short-position { display: inline; }
-        .rating-col { width: 4.5rem; }
+        .rating-col { width: 4.25rem; }
         .id-col, .desktop-id { display: none; }
-        .mobile-id { display: block; margin-top: .16rem; font-size: .74rem; }
-        th, td { padding: .72rem .3rem; }
-        tr > :first-child { padding-inline-start: 1rem; }
+        .mobile-id { display: block; margin-top: .12rem; font-size: .74rem; }
+        thead th { padding-block: .43rem; }
+        th, td { padding: .43rem .3rem; }
+        tr > :first-child { padding-inline-start: .65rem; }
+        tr > :last-child { padding-inline-end: .65rem; }
         thead th { letter-spacing: 0; }
         tbody .rating { font-size: 1rem; }
       }
@@ -269,34 +228,28 @@ export const page = `<!doctype html>
   </head>
   <body>
     <header class="site-header">
-      <div class="frame">
-        <a class="brand" href="/">
+      <div class="frame header-content">
+        <div class="heading">
           <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-          Mantis
-        </a>
+          <div>
+            <h1 id="standings-title">Classifica generale</h1>
+            <p>Giocatori Goat Format</p>
+          </div>
+        </div>
+        <form class="search" action="/" role="search">
+          <div class="search-field">
+            <label class="sr-only" for="query">Nome o ID</label>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>
+            </svg>
+            <input type="search" name="q" id="query" placeholder="Nome o ID" />
+          </div>
+          <button class="button">Cerca</button>
+        </form>
       </div>
     </header>
     <main class="frame">
-      <header class="hero">
-        <p>Circuito amatoriale Yu-Gi-Oh!</p>
-        <h1>Classifica generale</h1>
-        <div class="hero-art" aria-hidden="true"><span></span><span></span><span></span></div>
-      </header>
-
-      <section class="standings" aria-labelledby="players-title">
-        <header class="tools">
-          <h2 id="players-title">Giocatori</h2>
-          <form class="search" action="/" role="search">
-            <div class="search-field">
-              <label class="sr-only" for="query">Nome o ID</label>
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>
-              </svg>
-              <input type="search" name="q" id="query" placeholder="Nome o ID" />
-            </div>
-            <button class="button">Cerca</button>
-          </form>
-        </header>
+      <section class="standings" aria-labelledby="standings-title">
         <table aria-label="Classifica giocatori">
           <colgroup><col class="position-col" /><col /><col class="id-col" /><col class="rating-col" /></colgroup>
           <thead>

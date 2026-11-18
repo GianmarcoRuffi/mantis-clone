@@ -51,6 +51,7 @@ test('pagina pubblica e ricerca per ID', async () => {
       })
     })
     await page.goto('http://local/')
+    await page.getByText('Giocatori Goat Format', { exact: true }).waitFor()
     await page.getByText('Nessun torneo pubblicato').waitFor()
 
     const tournament = event('local', 1, [1])
