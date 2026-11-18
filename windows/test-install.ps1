@@ -30,7 +30,10 @@ function Start-Mantis {
 }
 function Stop-Mantis {
     Start-Process $exe -ArgumentList '--exit' -Wait
-    if (!$launcher.WaitForExit(30000)) { throw 'Il launcher non si è chiuso.' }
+    if (!$launcher.WaitForExit(30000)) {
+        Get-Content -Encoding UTF8 $log -Tail 15 | Out-Host
+        throw 'Il launcher non si è chiuso.'
+    }
 }
 function Test-Node([string[]]$Arguments) {
     & $node @Arguments

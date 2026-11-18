@@ -8,6 +8,7 @@ ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 MinVersion=10.0.19041
 DisableProgramGroupPage=yes
+DisableDirPage=yes
 UninstallDisplayIcon={app}\Mantis.exe
 SetupIconFile=..\public\mantis.ico
 AppMutex=Local\Mantis20Desktop

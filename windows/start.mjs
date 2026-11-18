@@ -12,6 +12,7 @@ let ready = false
 let stopping = false
 // The launcher owns stdin. Its exit (including a crash) closes the pipe.
 function stop() {
+  if (!stopping) console.log('Chiusura del server richiesta.')
   stopping = true
   if (ready) process.emit('SIGTERM')
 }

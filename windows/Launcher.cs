@@ -40,6 +40,7 @@ internal sealed class Tray : ApplicationContext {
     readonly object logLock = new object();
     volatile string url, failure;
     bool opened, closing;
+    DateTime stopRequested;
 
     internal Tray(string profile, EventWaitHandle open, EventWaitHandle close) {
         string root = AppDomain.CurrentDomain.BaseDirectory;
@@ -68,13 +69,17 @@ internal sealed class Tray : ApplicationContext {
             if (server.HasExited) {
                 timer.Stop();
                 server.WaitForExit();
-                if (!closing || server.ExitCode != 0)
+                if (!closing)
                     MessageBox.Show((failure ?? "Il server locale si è arrestato.") + "\n\nLog: " + logPath,
                         "Mantis 2.0", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 ExitThread();
                 return;
             }
             if (close.WaitOne(0)) Stop();
+            if (closing && url != null && DateTime.UtcNow - stopRequested > TimeSpan.FromSeconds(15) && !server.HasExited) {
+                Output("Arresto del server dopo il timeout di chiusura.");
+                server.Kill();
+            }
             bool reopen = open.WaitOne(0);
             if (!closing && url != null && (!opened || reopen)) {
                 opened = true;
@@ -99,14 +104,23 @@ internal sealed class Tray : ApplicationContext {
 
     void Open() {
         if (closing || url == null) return;
-        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch { MessageBox.Show("Apri questo indirizzo nel browser:\n" + url, "Mantis 2.0"); }
+        string target = url;
+        ThreadPool.QueueUserWorkItem(delegate {
+            try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+            catch { Output("Apri nel browser: " + target); }
+        });
+        tray.ShowBalloonTip(3000, "Mantis 2.0", "Indirizzo locale: " + target, ToolTipIcon.Info);
     }
     void Stop() {
         if (closing) return;
         closing = true;
         tray.Text = "Mantis 2.0 – chiusura";
-        server.StandardInput.Close();
+        stopRequested = DateTime.UtcNow;
+        Output("Chiusura richiesta dal launcher.");
+        try {
+            server.StandardInput.WriteLine("exit");
+            server.StandardInput.Close();
+        } catch (IOException) { /* The server already closed the pipe. */ }
     }
     protected override void Dispose(bool disposing) {
         if (disposing) {

@@ -2,6 +2,54 @@
 
 Mantis 2.0 è l’applicazione web locale, basata su Next.js e SQLite, con Prisma per il database.
 
+## Mantis su Windows
+
+Su Windows 10 e 11 a 64 bit (Intel/AMD), apri **Mantis-2.0-Setup-x64.exe** e avvia **Mantis 2.0** dal menu Start. L’installer è disponibile nell’artefatto **Mantis-2.0-Windows-x64** delle esecuzioni riuscite del [workflow Windows](https://github.com/GianmarcoRuffi/mantis-old/actions/workflows/windows-distribution.yml). Estrai lo ZIP prima di aprire il setup. L’installazione vale per l’utente Windows corrente e include il runtime. Il gestore si apre nel browser e funziona anche con Internet scollegato.
+
+Il primo avvio crea un archivio vuoto. Per riaprire la scheda usa il menu Start oppure **Apri Mantis** dall’icona nell’area di notifica, vicino all’orologio. Per fermare il gestionale scegli **Esci** dalla stessa icona. Per aggiornare, esci e apri il nuovo setup con lo stesso account Windows.
+
+### Trasferire e ripristinare un torneo
+
+Il database è `%LOCALAPPDATA%\Mantis 2.0\data\mantis.db`. Puoi aprire la cartella incollando il percorso della directory nella barra di Esplora file. Aggiornamento e disinstallazione conservano l’archivio. Prima di applicare migrazioni a un archivio esistente, Mantis crea una copia SQLite verificata in `%LOCALAPPDATA%\Mantis 2.0\backup`. Il log dell’ultimo avvio è in `%LOCALAPPDATA%\Mantis 2.0\log\avvio.log`.
+
+1. Sul PC sorgente crea una copia SQLite coerente. In Windows esci da Mantis. Puoi copiare l’intera cartella `data` a programma chiuso, includendo eventuali file SQLite affiancati. Su Ubuntu il comando seguente crea un singolo file trasferibile da un database Mantis 2.0 esistente. Eseguilo da `mantis-clone` e adatta il percorso sorgente al database effettivamente usato.
+2. Sul PC di destinazione installa Mantis e, se è aperto, scegli **Esci**. Apri `%LOCALAPPDATA%\Mantis 2.0`. Se esiste già una cartella `data`, rinominala per conservare l’archivio precedente. Copia qui la cartella `data` trasferita, oppure crea `data` e copiaci il singolo backup col nome `mantis.db`.
+3. Avvia Mantis e verifica un torneo e la relativa classifica. La stessa procedura vale per ripristinare un file dalla cartella `backup`. Per rientrare nell’archivio precedente, esci, sposta la nuova cartella e rimetti al suo posto quella conservata al passo 2. Servono un backup SQLite del gestionale locale e una versione di Mantis che ne conosca le migrazioni.
+
+```sh
+python3 - <<'BACKUP'
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+source = Path("prisma/dev.db").resolve(strict=True)
+target = Path("mantis-trasferimento.db")
+with target.open("xb"):
+    pass
+try:
+    with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as src, closing(sqlite3.connect(target)) as dst:
+        src.backup(dst)
+        if dst.execute("PRAGMA integrity_check").fetchall() != [("ok",)] or dst.execute("PRAGMA foreign_key_check").fetchone():
+            raise RuntimeError("Backup SQLite non valido")
+except BaseException:
+    target.unlink(missing_ok=True)
+    raise
+BACKUP
+```
+
+### Collegare la classifica pubblica
+
+Per abilitare l’invio esplicito al circuito, crea il file `%LOCALAPPDATA%\Mantis 2.0\classifica.json` e riavvia Mantis. Usa la credenziale privata dell’organizzatore ricevuta dall’amministratore. I dati e i PDF del torneo sono disponibili anche senza questo file.
+
+```json
+{
+  "RATING_SERVICE_URL": "https://mantis-classifica.mantis-circuito.workers.dev",
+  "RATING_TOKEN": "inserire-il-token-personale"
+}
+```
+
+Per rigenerare l’installer e ripetere il collaudo vedi la [scheda Windows](docs/agenti/windows.md).
+
 ## Preparazione su Ubuntu
 
 Requisiti: Node.js/npm e Python 3 (con il modulo SQLite incluso nella distribuzione standard).

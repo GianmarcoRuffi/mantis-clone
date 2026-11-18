@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { cpSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -32,13 +32,23 @@ try {
   assert.equal(restored.prepare('SELECT count(*) AS n FROM _prisma_migrations WHERE migration_name=?').get(last).n, 0)
   restored.close()
   await assert.rejects(prepare(path.join(previous, 'schema.prisma')), /incompatibile/)
-  const original = readFileSync(db)
+  // A failed deployment must report a readable, pre-migration backup.
+  const broken = path.join(temp, 'invalida')
+  cpSync(path.dirname(schema), broken, { recursive: true })
+  const invalidMigration = path.join(broken, 'migrations', '99999999999999_error')
+  mkdirSync(invalidMigration)
+  writeFileSync(path.join(invalidMigration, 'migration.sql'), 'INVALID SQL;')
+  await assert.rejects(prepare(path.join(broken, 'schema.prisma')), /Backup verificato:/)
+  const saved = readdirSync(backups).filter(name => name !== files[0])
+  assert.equal(saved.length, 1)
+  const safe = new DatabaseSync(path.join(backups, saved[0]), { readOnly: true })
+  assert.equal(safe.prepare('SELECT firstName FROM Player').get().firstName, 'Ada')
+  safe.close()
   rmSync(db)
   cpSync(path.join(backups, files[0]), db)
   await prepare(schema)
   const current = new DatabaseSync(db)
   assert.equal(current.prepare('SELECT firstName FROM Player').get().firstName, 'Ada')
   current.close()
-  assert.ok(original.length > 0)
   console.log('OK aggiornamento, riavvio, rifiuto downgrade e ripristino da backup')
 } finally { rmSync(temp, { recursive: true, force: true }) }
