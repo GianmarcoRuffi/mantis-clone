@@ -1,0 +1,121 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+internal static class Launcher {
+    internal const string InstanceName = @"Local\Mantis20Desktop";
+    [STAThread]
+    static void Main(string[] args) {
+        Application.EnableVisualStyles();
+        bool exit = args.Length == 1 && args[0] == "--exit";
+        using (var open = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Open"))
+        using (var close = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Exit"))
+        using (var instance = new Mutex(false, InstanceName)) {
+            bool first;
+            try { first = instance.WaitOne(0); }
+            catch (AbandonedMutexException) { first = true; }
+            if (!first) { (exit ? close : open).Set(); return; }
+            try {
+                if (exit) return;
+                string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mantis 2.0");
+                Directory.CreateDirectory(profile);
+                using (var profileLock = File.Open(Path.Combine(profile, "session.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+                using (var app = new Tray(profile, open, close)) Application.Run(app);
+            } catch (Exception error) {
+                MessageBox.Show(error.Message, "Avvio di Mantis 2.0", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            } finally { instance.ReleaseMutex(); }
+        }
+    }
+}
+
+internal sealed class Tray : ApplicationContext {
+    readonly Process server = new Process();
+    readonly NotifyIcon tray = new NotifyIcon();
+    readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+    readonly string logPath;
+    readonly object logLock = new object();
+    volatile string url, failure;
+    bool opened, closing;
+
+    internal Tray(string profile, EventWaitHandle open, EventWaitHandle close) {
+        string root = AppDomain.CurrentDomain.BaseDirectory;
+        Directory.CreateDirectory(Path.Combine(profile, "log"));
+        logPath = Path.Combine(profile, "log", "avvio.log");
+        File.WriteAllText(logPath, DateTime.Now.ToString("s") + Environment.NewLine);
+        tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        tray.Text = "Mantis 2.0 – avvio in corso";
+        tray.ContextMenuStrip = new ContextMenuStrip();
+        tray.ContextMenuStrip.Items.Add("Apri Mantis", null, (s,e) => Open());
+        tray.ContextMenuStrip.Items.Add("Esci", null, (s,e) => Stop());
+        tray.DoubleClick += (s,e) => Open();
+        server.StartInfo = new ProcessStartInfo(Path.Combine(root, "node.exe"), "start.mjs") {
+            WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+        };
+        server.OutputDataReceived += (s,e) => Output(e.Data);
+        server.ErrorDataReceived += (s,e) => Output(e.Data);
+        server.Start();
+        server.BeginOutputReadLine();
+        server.BeginErrorReadLine();
+        tray.Visible = true;
+        timer.Interval = 200;
+        timer.Tick += (s,e) => {
+            if (server.HasExited) {
+                timer.Stop();
+                server.WaitForExit();
+                if (!closing || server.ExitCode != 0)
+                    MessageBox.Show((failure ?? "Il server locale si è arrestato.") + "\n\nLog: " + logPath,
+                        "Mantis 2.0", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ExitThread();
+                return;
+            }
+            if (close.WaitOne(0)) Stop();
+            bool reopen = open.WaitOne(0);
+            if (!closing && url != null && (!opened || reopen)) {
+                opened = true;
+                tray.Text = "Mantis 2.0";
+                Open();
+            }
+        };
+        timer.Start();
+    }
+
+    void Output(string line) {
+        if (line == null) return;
+        lock (logLock) File.AppendAllText(logPath, line + Environment.NewLine, Encoding.UTF8);
+        const string prefix = "MANTIS_READY ";
+        if (line.StartsWith(prefix, StringComparison.Ordinal)) {
+            Uri value;
+            if (Uri.TryCreate(line.Substring(prefix.Length), UriKind.Absolute, out value) &&
+                value.Scheme == "http" && value.Host == "127.0.0.1") url = value.AbsoluteUri;
+        }
+        if (line.StartsWith("MANTIS_ERROR ", StringComparison.Ordinal)) failure = line.Substring(13);
+    }
+
+    void Open() {
+        if (closing || url == null) return;
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch { MessageBox.Show("Apri questo indirizzo nel browser:\n" + url, "Mantis 2.0"); }
+    }
+    void Stop() {
+        if (closing) return;
+        closing = true;
+        tray.Text = "Mantis 2.0 – chiusura";
+        server.StandardInput.Close();
+    }
+    protected override void Dispose(bool disposing) {
+        if (disposing) {
+            timer.Dispose();
+            tray.Visible = false;
+            tray.ContextMenuStrip.Dispose();
+            tray.Dispose();
+            server.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+}

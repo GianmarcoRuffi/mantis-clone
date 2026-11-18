@@ -1,10 +1,7 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
 import './globals.css'
 import Link from 'next/link'
 import Image from 'next/image'
-
-const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
   title: 'Mantis 2.0',
@@ -20,7 +17,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="it">
-      <body className={inter.className}>
+      <body className="font-sans">
         <nav className="bg-mantis-500 text-mantis-950 p-4 shadow-md">
           <div className="container mx-auto flex flex-wrap justify-between items-center gap-3">
             <Link href="/" className="flex items-center gap-2 text-xl font-bold">
