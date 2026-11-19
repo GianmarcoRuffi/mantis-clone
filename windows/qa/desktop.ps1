@@ -8,7 +8,9 @@ try {
     if (Get-Command node,npm,python -ErrorAction SilentlyContinue | Where-Object Source -NotLike '*WindowsApps*') { throw 'Runtime preinstallato' }
     $media = Get-CimInstance Win32_LogicalDisk | Where-Object VolumeName -eq 'MANTISKIT'
     $root = $media.DeviceID + '\'
-    $env:MANTIS_TEST_BROWSER = Join-Path $root 'browser\chrome-headless-shell.exe'
+    $env:MANTIS_TEST_BROWSER = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+    if (!(Test-Path $env:MANTIS_TEST_BROWSER)) { throw 'Microsoft Edge assente dalla macchina di prova' }
+    Write-Output ('Browser desktop: Edge ' + (Get-Item $env:MANTIS_TEST_BROWSER).VersionInfo.ProductVersion)
     & (Join-Path $root 'windows\test-install.ps1') -Setup (Join-Path $root 'setup.exe')
     'PASS' | Set-Content (Join-Path $PSScriptRoot 'state.txt')
 } catch {

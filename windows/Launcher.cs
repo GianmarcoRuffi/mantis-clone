@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -105,11 +107,49 @@ internal sealed class Tray : ApplicationContext {
         if (line.StartsWith("MANTIS_ERROR ", StringComparison.Ordinal)) failure = line.Substring(13);
     }
 
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+    static extern int AssocQueryString(uint flags, uint kind, string association, string verb,
+                                       StringBuilder result, ref uint length);
+
+    static bool DefaultIsInternetExplorer() {
+        const string choice = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice";
+        string id = Registry.GetValue(choice, "ProgId", "") as string;
+        if (!String.IsNullOrEmpty(id) && id.StartsWith("IE.HTTP", StringComparison.OrdinalIgnoreCase)) return true;
+        var result = new StringBuilder(1024);
+        uint length = (uint)result.Capacity;
+        // ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE: resolve the user's HTTP handler.
+        if (AssocQueryString(0x1000, 2, "http", "open", result, ref length) == 0)
+            return String.Equals(Path.GetFileName(result.ToString()), "iexplore.exe", StringComparison.OrdinalIgnoreCase);
+        string legacy = Registry.GetValue(@"HKEY_CLASSES_ROOT\http\shell\open\command", "", "") as string;
+        return legacy != null && legacy.IndexOf("iexplore.exe", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    static string InstalledEdge() {
+        foreach (var folder in new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles,
+                                       Environment.SpecialFolder.LocalApplicationData }) {
+            string exe = Path.Combine(Environment.GetFolderPath(folder), "Microsoft", "Edge", "Application", "msedge.exe");
+            if (File.Exists(exe)) return exe;
+        }
+        return null;
+    }
+
     void Open() {
         if (closing || url == null) return;
         string target = url;
         ThreadPool.QueueUserWorkItem(delegate {
-            try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+            try {
+                if (DefaultIsInternetExplorer()) {
+                    string edge = InstalledEdge();
+                    if (edge == null) {
+                        MessageBox.Show("Apri questo indirizzo con Edge, Firefox o Chrome:\n" + target, "Mantis 2.0");
+                        return;
+                    }
+                    Output("Apertura con Microsoft Edge perché HTTP è associato a Internet Explorer.");
+                    Process.Start(new ProcessStartInfo(edge, "--no-first-run " + target) { UseShellExecute = false });
+                } else {
+                    Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+                }
+            }
             catch { Output("Apri nel browser: " + target); }
         });
         tray.ShowBalloonTip(3000, "Mantis 2.0", "Indirizzo locale: " + target, ToolTipIcon.Info);
