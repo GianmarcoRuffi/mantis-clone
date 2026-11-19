@@ -8,6 +8,7 @@ La pagina di dettaglio collega i componenti alle server action. Per seguire un c
 | Abbinamenti automatici o manuali | [swiss-pairing.ts](../../src/lib/swiss-pairing.ts), [manual-pairing.ts](../../src/lib/manual-pairing.ts) | `npm run test:rules`. Per la parità col sorteggio originale vedi la [verifica decompilata](../LEGACY-DECOMPILATION.md#verifica-riproducibile) |
 | Annullamento, riapertura o recupero round | Cerca l’azione in `actions.ts`, poi segui [tournament-snapshots.ts](../../src/lib/tournament-snapshots.ts) | Riproduci modifica e ripristino su `npm run dev:test` con database di prova preparato |
 | Top 8 | Cerca `generateTop8` e `savePlayoffResult` in `actions.ts` | `npm run test:rules` |
+| PDF degli abbinamenti | [Endpoint PDF](../../src/app/tournaments/%5Bid%5D/pdf/route.ts), [impaginazione](../../src/lib/tournament-pdf.ts) | Scarica i PDF del turno e della fase Top 8. La tabella compatta riporta tavolo e giocatori, con BYE dove assegnato |
 
 I playoff hanno incontri propri e conservano la classifica Swiss. La chiusura del torneo finalizza i risultati locali. I comandi di chiusura e riapertura sono nella [barra dei PDF del torneo](../../src/app/tournaments/%5Bid%5D/page.tsx). Per l’invio dopo la chiusura consulta la [scheda rating](rating.md).
 

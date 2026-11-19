@@ -19,6 +19,7 @@ export default async function RootLayout({
   children: React.ReactNode
 }) {
   const staff = await currentStaff()
+  const ratingUrl = process.env.RATING_SERVICE_URL || 'https://mantis-classifica.mantis-circuito.workers.dev'
   return (
     <html lang="it">
       <body className="font-sans">
@@ -28,7 +29,7 @@ export default async function RootLayout({
               <Image src="/mantis.ico" alt="" width={32} height={32} unoptimized />
               Mantis 2.0
             </Link>
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <Link href="/" className="hover:text-mantis-900 hover:underline">
                 Home
               </Link>
@@ -38,6 +39,14 @@ export default async function RootLayout({
               <Link href="/players" className="hover:text-mantis-900 hover:underline">
                 Giocatori
               </Link>
+              <a
+                href={ratingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded border border-mantis-900 px-3 py-1 font-medium hover:bg-mantis-950 hover:text-white"
+              >
+                Classifica generale
+              </a>
               {staff?.role === 'ADMIN' && <Link href="/staff">Staff</Link>}
               {staff && <Link href="/account">Account</Link>}
             </div>
