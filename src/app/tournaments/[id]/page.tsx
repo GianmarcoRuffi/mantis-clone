@@ -1,7 +1,8 @@
+import { requireStaff } from '@/lib/access'
 import { publishRating } from '@/lib/publish-rating'
 import { randomUUID } from 'node:crypto'
 import Link from 'next/link'
-import { automaticRounds } from '@/lib/tournament-rules'
+import { automaticRounds, eliminationEntrants, eliminationRounds } from '@/lib/tournament-rules'
 import { PlayoffPanel } from '@/components/playoff-panel'
 
 import { prisma } from '@/lib/db'
@@ -127,19 +128,22 @@ function snapshotReasonLabel(reason: string) {
 }
 
 export default async function TournamentDetailPage({
-  params,
-  searchParams,
+  params: paramsPromise,
+  searchParams: searchParamsPromise,
 }: {
-  params: { id: string }
-  searchParams?: {
+  params: Promise<{ id: string }>
+  searchParams?: Promise<{
     round?: string
     tab?: string
     view?: string
     status?: string
     manualPairing?: string
     sourceMatchId?: string
-  }
+  }>
 }) {
+  const params = await paramsPromise
+  const searchParams = await searchParamsPromise
+  await requireStaff()
   const t = await prisma.tournament.findUnique({
     where: { id: params.id },
     include: {
@@ -253,9 +257,12 @@ export default async function TournamentDetailPage({
   const complete =
     currentRoundMatches.length > 0 &&
     currentRoundMatches.every((match) => match.result !== MATCH_RESULT.PENDING)
+  const elimination = t.type === 'SINGLE_ELIM'
+  const remaining = elimination ? eliminationEntrants(t).length : 0
+  const plannedRounds = t.currentRound === 0 && elimination ? eliminationRounds(remaining) : t.roundCount
   const canAdvance =
     t.progress === TOURN_PROGRESS.ACTIVE &&
-    t.currentRound < t.roundCount &&
+    (elimination ? remaining >= 2 : t.currentRound < t.roundCount) &&
     (t.currentRound === 0 ? t.enrollments.some((e) => !e.dropped) : complete) &&
     isViewingCurrentRound
   const active = t.progress === TOURN_PROGRESS.ACTIVE
@@ -287,7 +294,7 @@ export default async function TournamentDetailPage({
         <div>
           <h1 className="text-2xl font-bold">{t.name}</h1>
           <p className="mt-1 text-sm text-slate-600">
-            {t.type} · {t.format} · Round {t.currentRound} di {t.roundCount} ·{' '}
+            {t.type} · {t.format} · Round {t.currentRound} di {plannedRounds} ·{' '}
             {t.progress === TOURN_PROGRESS.FINISHED
               ? 'Torneo chiuso'
               : 'Torneo attivo'}
@@ -305,7 +312,7 @@ export default async function TournamentDetailPage({
                 </button>
               </form>
             )}
-            {t.currentRound > 0 && !frozen && (
+            {t.currentRound > 0 && !frozen && !t.ratingPending && (
               <form action={undoLastRound.bind(null, t.id, t.currentRound, latest?.id ?? null)}>
                 <ConfirmSubmitButton
                   confirmMessage="Annullare l'ultimo round e ripristinare la situazione precedente?"
@@ -315,7 +322,7 @@ export default async function TournamentDetailPage({
                 </ConfirmSubmitButton>
               </form>
             )}
-            {t.roundRecovery && !frozen && (
+            {t.roundRecovery && !frozen && !t.ratingPending && (
               <form action={recoverUndoneRound.bind(null, t.id, t.roundRecovery.id)}>
                 <button className="text-sm underline">Ripristina round annullato</button>
               </form>
@@ -374,10 +381,10 @@ export default async function TournamentDetailPage({
             <ConfirmSubmitButton
               type="submit"
               form="publish-tournament-rating"
-              confirmMessage="Confermare la pubblicazione dei risultati?"
+              confirmMessage={t.ratingConflict != null ? `Confermare la pubblicazione sulla revisione online ${t.ratingConflict}?` : 'Confermare la pubblicazione dei risultati?'}
               className="rounded border border-mantis-700 bg-mantis-700 px-3 py-1.5 text-left text-sm font-medium text-white hover:bg-mantis-800"
             >
-              {t.ratingPending
+              {t.ratingConflict != null ? 'Conferma riconciliazione' : t.ratingPending
                 ? 'Riprova invio'
                 : t.ratingRevision
                   ? 'Invia rettifica alla classifica generale'
@@ -410,6 +417,10 @@ export default async function TournamentDetailPage({
           className="space-y-2 rounded border p-3"
         >
           <h2>Classifica generale</h2>
+          {t.ratingConflict != null && <>
+            <p>Revisione locale {t.ratingRevision} · revisione online {t.ratingConflict}. Verifica i risultati prima di ripubblicare.</p>
+            <input type="hidden" name="confirmedRevision" value={t.ratingConflict} />
+          </>}
           {process.env.RATING_SERVICE_URL && (
             <a className="underline" href={process.env.RATING_SERVICE_URL}>
               Consulta la classifica
@@ -453,7 +464,7 @@ export default async function TournamentDetailPage({
           </h2>
           <div className="grid items-start gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
           <div className="min-w-0 space-y-3">
-          <p>Turni previsti: {t.currentRound === 0 && t.roundCountMode === 'AUTO' ? automaticRounds(t.enrollments.filter(e => !e.dropped).length) : t.roundCount} ({t.roundCountMode === 'AUTO' ? 'automatici' : 'personalizzati'})</p>
+          <p>Turni previsti: {!elimination && t.currentRound === 0 && t.roundCountMode === 'AUTO' ? automaticRounds(t.enrollments.filter(e => !e.dropped).length) : plannedRounds} ({elimination || t.roundCountMode === 'AUTO' ? 'automatici' : 'personalizzati'})</p>
           {t.type === 'SWISS' && t.currentRound === 0 && t.progress === 'ACTIVE' && <form action={configureRounds} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="tournamentId" value={t.id}/>
             <select aria-label="Modalità turni" name="roundCountMode" defaultValue={t.roundCountMode} className="rounded border p-2"><option value="AUTO">Automatici</option><option value="MANUAL">Personalizzati</option></select>
@@ -609,7 +620,8 @@ export default async function TournamentDetailPage({
           key={`${selectedRound}-${searchParams?.view ?? 'pairings'}-${searchParams?.status === 'manual-pairings-saved' ? 'saved' : 'default'}`}
           id={t.id}
           currentRound={t.currentRound}
-          roundCount={t.roundCount}
+          elimination={elimination}
+          roundCount={plannedRounds}
           selectedRound={selectedRound}
           matches={selectedRoundMatches}
           players={t.enrollments.map((e) => ({
@@ -624,7 +636,7 @@ export default async function TournamentDetailPage({
           editable={editable}
           currentRoundFinalized={currentRoundFinalized}
           swissFrozen={frozen}
-          resultsEditable={t.progress === TOURN_PROGRESS.ACTIVE && t.playoffSeeds.length === 0}
+          resultsEditable={(!elimination || isViewingCurrentRound) && t.progress === TOURN_PROGRESS.ACTIVE && t.playoffSeeds.length === 0}
           active={active}
           canAdvance={canAdvance}
           baseline={manualPairingFingerprint(currentRoundMatches, {

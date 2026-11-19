@@ -102,7 +102,7 @@ with sqlite3.connect(Path(source).as_uri() + '?mode=ro', uri=True) as origin, sq
   const baseUrl = `http://127.0.0.1:${port}`
   async function startServer() {
     server = spawn(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'),
-      'dev', project, '--hostname', '127.0.0.1', '--port', String(port)], {
+      'dev', '--webpack', project, '--hostname', '127.0.0.1', '--port', String(port)], {
       cwd: project, detached: true,
       env: { ...process.env, DATABASE_URL: databaseUrl, NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'development' },
       stdio: ['ignore', 'pipe', 'pipe'],

@@ -1,0 +1,15 @@
+.env*
+old
+.legacy-local
+.next
+node_modules
+tests
+test-results
+docs
+scripts
+rating-service
+*.mdb
+*.db*
+*.dump
+prisma/migrations
+prisma/*.ts

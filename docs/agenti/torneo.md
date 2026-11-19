@@ -8,7 +8,14 @@ La pagina di dettaglio collega i componenti alle server action. Per seguire un c
 | Abbinamenti automatici o manuali | [swiss-pairing.ts](../../src/lib/swiss-pairing.ts), [manual-pairing.ts](../../src/lib/manual-pairing.ts) | `npm run test:rules`. Per la parità col sorteggio originale vedi la [verifica decompilata](../LEGACY-DECOMPILATION.md#verifica-riproducibile) |
 | Annullamento, riapertura o recupero round | Cerca l’azione in `actions.ts`, poi segui [tournament-snapshots.ts](../../src/lib/tournament-snapshots.ts) | Riproduci modifica e ripristino su `npm run dev:test` con database di prova preparato |
 | Top 8 | Cerca `generateTop8` e `savePlayoffResult` in `actions.ts` | `npm run test:rules` |
+| PDF degli abbinamenti | [Endpoint PDF](../../src/app/tournaments/%5Bid%5D/pdf/route.ts), [impaginazione](../../src/lib/tournament-pdf.ts) | Scarica i PDF del turno e della fase Top 8. La tabella compatta riporta tavolo e giocatori, con BYE dove assegnato |
 
 I playoff hanno incontri propri e conservano la classifica Swiss. La chiusura del torneo finalizza i risultati locali. I comandi di chiusura e riapertura sono nella [barra dei PDF del torneo](../../src/app/tournaments/%5Bid%5D/page.tsx). Per l’invio dopo la chiusura consulta la [scheda rating](rating.md).
 
 Con il campo UDE vuoto, sia `createPlayer` sia `createAndEnrollPlayer` passano `NULL` a SQLite. I trigger nella [migrazione degli ID temporanei](../../prisma/migrations/20261118170000_random_circuit_ude_ids/migration.sql) estraggono un codice casuale nel formato del circuito e verificano che sia libero durante la scrittura. [ude-id.ts](../../src/lib/ude-id.ts) riconosce anche il formato locale precedente per modifica e importazione.
+
+In produzione il gestionale usa PostgreSQL con sessioni dello staff. La
+migrazione cloud in `prisma/postgres/migrations` assegna i codici temporanei.
+La procedura di rilascio e backup è nel [README](../../README.md#gestionale-online).
+
+Nell’eliminazione singola il numero di turni dipende dagli iscritti. Il primo turno sorteggia i partecipanti e assegna i BYE necessari. I successivi abbinano i vincitori dei tavoli adiacenti. Per correggere un turno precedente annullare prima i turni successivi. La generazione e i casi con tabellone incompleto sono verificati in [tournament-rules.test.ts](../../tests/tournament-rules.test.ts). Un invio rating pendente blocca anche annullamento e recupero del round.

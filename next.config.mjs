@@ -1,9 +1,5 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
+export default {
   ...(process.env.MANTIS_STANDALONE === '1' && { output: 'standalone' }),
-  experimental: {
-    serverComponentsExternalPackages: ['pdfkit'],
-  },
-};
-
-export default nextConfig;
+  serverExternalPackages: ['pdfkit'],
+  outputFileTracingIncludes: {'/tournaments/*/pdf': ['./assets/fonts/**/*', './node_modules/pdfkit/js/data/**/*']},
+}

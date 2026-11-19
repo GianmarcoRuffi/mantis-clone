@@ -178,7 +178,6 @@ La directory `Mantis` contiene il programma Windows e il database Access origina
 
 Prima di usare il clone in un torneo reale, considera questi punti ancora da specificare o correggere:
 
-- è disponibile l’eliminazione singola nell’interfaccia, ma gli abbinamenti applicano ancora il sistema Swiss;
 - i risultati si inseriscono come vittoria 1–0 o sconfitta 0–1, senza punteggi parziali o pareggi;
 - l’eliminazione di un giocatore rimuove dati collegati ai tornei conclusi e ne altera lo storico;
 - i checkpoint manuali e il ripristino del torneo hanno comportamenti da verificare;
@@ -210,6 +209,10 @@ Dopo l'aggiornamento applicare le migrazioni e rigenerare Prisma:
 `npx prisma migrate deploy` e `npm run db:generate`.
 Per la copia di test: `DATABASE_URL=file:./test.db npx prisma migrate deploy`.
 
+Per i tornei a eliminazione singola il numero di turni è automatico. Il primo
+turno assegna i BYE per completare il tabellone e nei successivi avanzano solo
+i vincitori. Per correggere una semifinale già superata, annullare prima la finale.
+
 ## Classifica generale
 
 Il servizio in `rating-service` espone la pagina pubblica e registra gli invii
@@ -229,6 +232,10 @@ formato del circuito, il Worker riserva quel codice. Per gli invii precedenti
 che non lo includono, il Worker può assegnare un codice autonomamente.
 Dopo una riapertura la classifica cambia soltanto al nuovo
 invio. Un errore di rete permette di riprovare con gli stessi risultati.
+Durante il retry restano bloccati riapertura, annullamento e recupero del round.
+In caso di conflitto verificare le revisioni mostrate e usare **Conferma riconciliazione**
+per inviare i risultati sulla revisione online. Il rating ordina i tornei per data
+di gioco e, nello stesso giorno, per ID. Aggiornare il Worker prima del gestionale.
 
 Test del motore con `npm run test:rules`. Test del servizio e del browser con
 `npm run test:rating` (Node 22.13+ e Chromium Playwright).
@@ -252,3 +259,44 @@ npx wrangler@4 secret put ORGANIZERS < "$HOME/.local/share/mantis/cloudflare/org
 Comunicare al nuovo organizzatore il suo token tramite un canale privato.
 Nella sua installazione configurare `RATING_TOKEN` e assegnare a
 `RATING_SERVICE_URL` il valore `https://mantis-classifica.mantis-circuito.workers.dev`.
+
+## Gestionale online
+
+Il [gestionale online](https://mantis-gestionale.vercel.app) usa Neon PostgreSQL a Francoforte. Gli organizzatori
+accedono con username e password. L’amministratore gestisce lo staff in
+`/staff`; ogni password iniziale o reimpostata va cambiata in `/account`.
+Le nuove password richiedono almeno 6 caratteri, una maiuscola e un simbolo o segno di punteggiatura. Il login locale è facoltativo su SQLite. Per provarlo impostare
+`MANTIS_LOGIN=required`, applicare le migrazioni e usare
+`npx tsx scripts/bootstrap-admin.ts` sul database di prova.
+
+Lo schema di riferimento è `prisma/schema.prisma`. Dopo una modifica,
+rigenerare la variante cloud con `node scripts/cloud-schema.mjs` e preparare
+le migrazioni per entrambi i provider. Sul database PostgreSQL applicare
+`npx prisma migrate deploy --schema prisma/postgres/schema.prisma`.
+Per pubblicare dal progetto collegato usare `scripts/deploy-online.sh`.
+Il comando prepara una directory temporanea con i soli file applicativi.
+
+Sul PC amministrativo i parametri Neon sono nel file privato
+`~/.local/share/mantis/online/production.env`. Con le variabili esportate e i
+client PostgreSQL 18 nel PATH, da questa directory. Sul PC amministrativo sono
+già disponibili con questa configurazione Bash:
+
+```bash
+set -a
+source "$HOME/.local/share/mantis/online/production.env"
+set +a
+export PATH="$HOME/.local/share/mantis/online/pg-tools/usr/lib/postgresql/18/bin:$PATH"
+export LD_LIBRARY_PATH="$HOME/.local/share/mantis/online/pg-tools/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+```
+
+
+- `python3 scripts/import-online.py` confronta le identità dei 373 giocatori Access con SQLite e importa le corrispondenze nel database configurato.
+- `python3 scripts/backup-online.py /percorso/nuovo.dump` crea una copia privata con dati, hash delle password dello staff e schema.
+- Per verificare il ripristino, impostare le variabili standard PGHOST, PGUSER,
+  PGPASSWORD e PGSSLMODE per l’istanza di prova, creare un database vuoto e
+  usare `pg_restore --exit-on-error --no-owner --no-acl -d nome_database nuovo.dump`.
+  Confrontare anagrafica, identificativi e conteggi dei tornei con l’origine.
+
+Il primo accesso admin è conservato sul PC amministrativo nel file privato
+`~/.local/share/mantis/online/admin-iniziale.txt`. Il backup di lancio è
+`~/.local/share/mantis/online/lancio.dump`.

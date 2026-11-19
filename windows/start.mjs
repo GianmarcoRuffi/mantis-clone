@@ -43,7 +43,7 @@ async function start() {
     cli: path.join(root, 'tools', 'node_modules', 'prisma', 'build', 'index.js'),
   })
   if (stopping) return process.exit(0)
-  // Use the packaged Next 14 configuration just as its standalone server.js does.
+  // Use the packaged Next configuration just as its standalone server.js does.
   // Port zero lets Windows allocate and bind the listening port atomically.
   const { config: nextConfig } = require('./.next/required-server-files.json')
   process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(nextConfig)

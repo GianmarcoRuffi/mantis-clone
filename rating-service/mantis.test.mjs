@@ -117,7 +117,7 @@ test('chiusura offline, risposta persa, retry e rettifica', async () => {
     await new Promise((resolve) => port.close(resolve))
     server = spawn(
       path.resolve('node_modules/.bin/next'),
-      ['dev', '-p', new URL(base).port, '-H', '127.0.0.1'],
+      ['dev', '--webpack', '-p', new URL(base).port, '-H', '127.0.0.1'],
       { cwd: dir, env, detached: true, stdio: 'ignore' },
     )
     let ready = false
@@ -129,7 +129,8 @@ test('chiusura offline, risposta persa, retry e rettifica', async () => {
     }
     assert.ok(ready)
     browser = await chromium.launch()
-    const page = await browser.newPage()
+    const context = await browser.newContext()
+    const page = await context.newPage()
     page.on('dialog', (d) => d.accept())
     await page.goto(base + '/tournaments/' + t.id + '?tab=tournament')
     const toolbar = page.getByRole('group', { name: 'Azioni torneo e PDF' })
@@ -140,15 +141,40 @@ test('chiusura offline, risposta persa, retry e rettifica', async () => {
     await publish.waitFor()
     await toolbar.getByRole('link', { name: 'Scarica classifica PDF' }).waitFor()
     assert.equal(posts, 0)
+    const stale = await context.newPage()
+    stale.on('dialog', d => d.accept())
+    await stale.goto(page.url())
+    await stale.getByText('Altre azioni', {exact: true}).click()
+    const undo = stale.getByRole('button', {name: 'Annulla ultimo round'})
+    await undo.waitFor()
     await publish.click()
+    await button('Riprova invio').waitFor()
+    assert.equal(await page.getByText('Annulla ultimo round', { exact: true }).count(), 0)
+    await Promise.all([
+      stale.waitForResponse(r => r.request().method() === 'POST'),
+      undo.click(),
+    ])
+    const pending = await db.tournament.findUniqueOrThrow({ where: { id: t.id } })
+    assert.equal(pending.progress, 'FINISHED')
+    assert.equal(pending.currentRound, 1)
+    assert.ok(pending.ratingPending)
+    await stale.close()
     await button('Riprova invio').click()
     await page.getByText('Ricevuta · revisione 1').waitFor()
     assert.equal(posts, 2)
     await button('Riapri Torneo').click()
     await button('Chiudi Torneo').click()
+    await button('Invia rettifica alla classifica generale').waitFor()
+    await db.tournament.update({ where: { id: t.id }, data: { ratingRevision: 3 } })
+    await page.reload()
     await page.getByLabel('Categoria').selectOption('Finale')
+    await page.getByLabel('Data di gioco').fill('2026-08-03')
     await button('Invia rettifica alla classifica generale').click()
+    await page.getByText('Revisione locale 3 · revisione online 1.', { exact: false }).waitFor()
+    await page.reload()
+    await button('Conferma riconciliazione').click()
     await page.getByText('Ricevuta · revisione 2').waitFor()
+    assert.equal(JSON.parse((await db.tournament.findUniqueOrThrow({ where: {id: t.id} })).ratingReceipt).date, '2026-08-03')
     await page.goto(env.RATING_SERVICE_URL)
     await page.getByText('De Fixture Ada', { exact: true }).waitFor()
     await page.getByText('De Fixture Rita Maria', { exact: true }).waitFor()

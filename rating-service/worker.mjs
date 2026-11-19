@@ -72,6 +72,12 @@ export class League {
         }
       })
     }
+    // Receipts keep the original request, including timestamps from older clients.
+    const first = this.sql.exec("SELECT min(substr(date,1,10)) AS day FROM events WHERE length(date)>10").one().day
+    if (first) this.storage.transactionSync(() => {
+      this.sql.exec("UPDATE events SET date=substr(date,1,10) WHERE length(date)>10")
+      this.recalculate(first)
+    })
   }
 
   allocateCircuitId(key) {
@@ -88,6 +94,67 @@ export class League {
     return this.sql
       .exec('INSERT OR IGNORE INTO aliases VALUES(?,?) RETURNING alias', id, key)
       .toArray().length > 0
+  }
+
+  recalculate(start) {
+    const sql = this.sql
+    const suffix = sql
+      .exec(
+        'SELECT entries.key,sum(delta) change,sum(wins) wins FROM entries JOIN events ON events.id=entries.event WHERE date>=? GROUP BY entries.key',
+        start,
+      )
+      .toArray()
+    for (const { key, change, wins } of suffix)
+      sql.exec(
+        'UPDATE players SET rating=rating-?, wins=wins-? WHERE key=?',
+        change, wins, key,
+      )
+    sql.exec(
+      'DELETE FROM entries WHERE event IN (SELECT id FROM events WHERE date>=?)',
+      start,
+    )
+    for (const row of sql
+      .exec(
+        'SELECT body,owner FROM events WHERE date>=? ORDER BY date,id',
+        start,
+      )
+      .toArray()) {
+      const e = JSON.parse(row.body)
+      const participants = new Map()
+      for (const p of e.players) {
+        const player = sql
+          .exec(
+            'SELECT players.key, rating FROM aliases JOIN players USING(key) WHERE alias=?',
+            row.owner + '/' + p.local,
+          )
+          .one()
+        participants.set(p.local, { ...player, initial: player.rating, wins: 0 })
+      }
+      for (const [a, b, score] of e.matches) {
+        const left = participants.get(a),
+          right = participants.get(b)
+        if (!left || !right || a === b || ![0, 0.5, 1].includes(score))
+          throw Error('Incontro non valido')
+        const delta = transfer(
+          left.rating,
+          right.rating,
+          score,
+          tiers[e.tier],
+        )
+        left.rating += delta
+        right.rating -= delta
+        if (score === 1) left.wins++
+        if (score === 0) right.wins++
+      }
+      for (const { key, rating, initial, wins } of participants.values()) {
+        sql.exec(
+          'INSERT INTO entries(event,key,delta,wins) VALUES(?,?,?,?)',
+          e.id, key, rating - initial, wins,
+        )
+        if (rating !== initial || wins)
+          sql.exec('UPDATE players SET rating=?, wins=wins+? WHERE key=?', rating, wins, key)
+      }
+    }
   }
 
   async fetch(req) {
@@ -116,11 +183,13 @@ export class League {
       const event = await req.json()
       const owner = req.headers.get('x-owner')
       const body = JSON.stringify(event)
+      const day = String(event.date).slice(0, 10)
+      const isoDate = new Date(event.date).toISOString()
       if (
+        (event.date !== isoDate && event.date !== isoDate.slice(0, 10)) ||
         !Object.hasOwn(tiers, event.tier) ||
         event.version !== 1 ||
         !event.id ||
-        new Date(event.date).toISOString() !== event.date ||
         !event.players.length
       )
         throw Error('Torneo non valido')
@@ -188,22 +257,7 @@ export class League {
           }
         }
         const revision = event.base + 1
-        const start = old && old.date < event.date ? old.date : event.date
-        const suffix = sql
-          .exec(
-            'SELECT entries.key,sum(delta) change,sum(wins) wins FROM entries JOIN events ON events.id=entries.event WHERE date>=? GROUP BY entries.key',
-            start,
-          )
-          .toArray()
-        for (const { key, change, wins } of suffix)
-          sql.exec(
-            'UPDATE players SET rating=rating-?, wins=wins-? WHERE key=?',
-            change, wins, key,
-          )
-        sql.exec(
-          'DELETE FROM entries WHERE event IN (SELECT id FROM events WHERE date>=?)',
-          start,
-        )
+        const start = old && old.date < day ? old.date : day
         sql.exec(
           'INSERT INTO revisions VALUES(?,?,?)',
           event.id,
@@ -216,50 +270,9 @@ export class League {
           owner,
           revision,
           body,
-          event.date,
+          day,
         )
-        for (const row of sql
-          .exec(
-            'SELECT body,owner FROM events WHERE date>=? ORDER BY date,id',
-            start,
-          )
-          .toArray()) {
-          const e = JSON.parse(row.body)
-          const participants = new Map()
-          for (const p of e.players) {
-            const player = sql
-              .exec(
-                'SELECT players.key, rating FROM aliases JOIN players USING(key) WHERE alias=?',
-                row.owner + '/' + p.local,
-              )
-              .one()
-            participants.set(p.local, { ...player, initial: player.rating, wins: 0 })
-          }
-          for (const [a, b, score] of e.matches) {
-            const left = participants.get(a),
-              right = participants.get(b)
-            if (!left || !right || a === b || ![0, 0.5, 1].includes(score))
-              throw Error('Incontro non valido')
-            const delta = transfer(
-              left.rating,
-              right.rating,
-              score,
-              tiers[e.tier],
-            )
-            left.rating += delta
-            right.rating -= delta
-            if (score === 1) left.wins++
-            if (score === 0) right.wins++
-          }
-          for (const { key, rating, initial, wins } of participants.values()) {
-            sql.exec(
-              'INSERT INTO entries(event,key,delta,wins) VALUES(?,?,?,?)',
-              e.id, key, rating - initial, wins,
-            )
-            if (rating !== initial || wins)
-              sql.exec('UPDATE players SET rating=?, wins=wins+? WHERE key=?', rating, wins, key)
-          }
-        }
+        this.recalculate(start)
         return Response.json({ revision })
       })
     } catch (error) {

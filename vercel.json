@@ -1,0 +1,1 @@
+{"framework":"nextjs","regions":["fra1"],"buildCommand":"npx prisma generate --schema prisma/postgres/schema.prisma && npm run build"}

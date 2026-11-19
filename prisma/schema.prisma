@@ -26,6 +26,7 @@ model Tournament {
   ratingTier String?
   ratingRevision Int @default(0)
   ratingPending String?
+  ratingConflict Int?
   ratingReceipt String?
   id           String       @id @default(cuid())
   name         String
@@ -138,4 +139,28 @@ model PlayoffMatch {
   winnerId String?
   tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   @@unique([tournamentId, stage, tableNumber])
+}
+
+model StaffUser {
+  id String @id @default(cuid())
+  username String @unique
+  passwordHash String
+  role String @default("STAFF")
+  active Boolean @default(true)
+  mustChange Boolean @default(true)
+  sessions StaffSession[]
+}
+
+model StaffSession {
+  hash String @id
+  userId String
+  expires DateTime
+  user StaffUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model LoginWindow {
+  key String @id
+  attempts Int
+  until DateTime
 }

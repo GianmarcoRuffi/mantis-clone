@@ -32,3 +32,11 @@ input[type="radio"],
 input[type="checkbox"] {
   accent-color: #3e8334;
 }
+
+.staff-panel {
+  @apply mx-auto grid max-w-2xl gap-5 rounded-lg border border-gray-200 bg-white p-6 shadow;
+}
+.staff-panel h1 { @apply text-2xl font-bold; }
+.staff-panel label { @apply grid gap-1 text-sm font-medium; }
+.staff-panel input { @apply rounded border border-gray-400 p-2; }
+.staff-panel button { @apply self-end rounded bg-mantis-700 px-3 py-2 text-white; }

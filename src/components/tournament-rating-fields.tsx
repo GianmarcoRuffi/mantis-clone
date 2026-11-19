@@ -1,3 +1,4 @@
+import { todayInItaly } from '@/lib/tournament-date'
 import { tiers } from '@/lib/rating'
 
 type TournamentRatingFieldsProps = {
@@ -9,10 +10,7 @@ const controlClass = 'block h-11 w-full min-w-0 rounded-md border border-slate-4
 export function TournamentRatingFields({ publication }: TournamentRatingFieldsProps) {
   const categoryName = publication ? 'tier' : 'ratingTier'
   const dateName = publication ? 'date' : 'playedAt'
-  const localDate = publication &&
-    new Date(publication.date.getTime() - publication.date.getTimezoneOffset() * 60_000)
-      .toISOString()
-      .slice(0, 16)
+  const localDate = publication ? publication.date.toISOString().slice(0, 10) : todayInItaly()
 
   return (
     <div className="grid min-w-0 max-w-xl gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:gap-4">
@@ -32,14 +30,14 @@ export function TournamentRatingFields({ publication }: TournamentRatingFieldsPr
         </select>
       </div>
       <div className="min-w-0 space-y-1.5">
-        <label htmlFor={dateName} className="block text-sm font-medium text-slate-700">Data e ora di gioco</label>
+        <label htmlFor={dateName} className="block text-sm font-medium text-slate-700">Data di gioco</label>
         <input
           className={controlClass}
-          type="datetime-local"
+          type="date"
           id={dateName}
           name={dateName}
           defaultValue={localDate}
-          required={Boolean(publication)}
+          required
         />
       </div>
     </div>

@@ -32,8 +32,11 @@ try {
   const previous = path.join(temp, 'precedente')
   copySchema(previous)
   const history = path.join(previous, 'migrations')
-  const last = readdirSync(history, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort().at(-1)
-  rmSync(path.join(history, last), { recursive: true })
+  const lastReleased = '20261118170000_random_circuit_ude_ids'
+  const upgrade = readdirSync(history, { withFileTypes: true })
+    .filter(d => d.isDirectory() && d.name > lastReleased).map(d => d.name)
+  assert.ok(upgrade.length > 0)
+  for (const name of upgrade) rmSync(path.join(history, name), { recursive: true })
   await prepare(path.join(previous, 'schema.prisma'))
   const old = new DatabaseSync(db)
   old.exec("INSERT INTO Player (id, firstName, lastName, updatedAt) VALUES ('test', 'Ada', 'Test', CURRENT_TIMESTAMP)")
@@ -45,7 +48,8 @@ try {
   assert.equal(files.length, 1)
   const restored = new DatabaseSync(path.join(backups, files[0]), { readOnly: true })
   assert.equal(restored.prepare('SELECT udeId FROM Player').get().udeId, priorId)
-  assert.equal(restored.prepare('SELECT count(*) AS n FROM _prisma_migrations WHERE migration_name=?').get(last).n, 0)
+  const applied = 'SELECT count(*) AS n FROM _prisma_migrations WHERE migration_name=? AND finished_at IS NOT NULL'
+  for (const name of upgrade) assert.equal(restored.prepare(applied).get(name).n, 0)
   restored.close()
   await assert.rejects(prepare(path.join(previous, 'schema.prisma')), /incompatibile/)
   // A failed deployment must report a readable, pre-migration backup.
@@ -65,6 +69,7 @@ try {
   await prepare(schema)
   const current = new DatabaseSync(db)
   assert.equal(current.prepare('SELECT firstName FROM Player').get().firstName, 'Ada')
+  for (const name of upgrade) assert.equal(current.prepare(applied).get(name).n, 1)
   current.close()
   console.log('OK aggiornamento, riavvio, rifiuto downgrade e ripristino da backup')
 } finally { rmSync(temp, { recursive: true, force: true }) }

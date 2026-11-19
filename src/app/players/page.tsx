@@ -1,3 +1,4 @@
+import { requireStaff } from '@/lib/access'
 import { randomUUID } from 'node:crypto'
 import { ConfirmSubmitButton } from '@/components/confirm-submit-button'
 import { StatusToast } from '@/components/status-toast'
@@ -10,10 +11,12 @@ import { ScrollRegion } from '@/components/scroll-region'
 import { paginate, PAGE_SIZE } from '@/lib/pagination'
 
 export default async function PlayersPage({
-  searchParams,
+  searchParams: searchParamsPromise,
 }: {
-  searchParams?: { q?: string; status?: string; page?: string }
+  searchParams?: Promise<{ q?: string; status?: string; page?: string }>
 }) {
+  const searchParams = await searchParamsPromise
+  await requireStaff()
   const query = searchParams?.q?.trim() ?? ''
   const status = searchParams?.status
 
