@@ -68,7 +68,7 @@ internal sealed class Tray : ApplicationContext {
         timer.Tick += (s,e) => {
             if (server.HasExited) {
                 timer.Stop();
-                server.WaitForExit();
+                Output("Server terminato. Chiusura di Mantis.");
                 if (!closing)
                     MessageBox.Show((failure ?? "Il server locale si è arrestato.") + "\n\nLog: " + logPath,
                         "Mantis 2.0", MessageBoxButtons.OK, MessageBoxIcon.Error);
