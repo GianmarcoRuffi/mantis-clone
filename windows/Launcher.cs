@@ -10,6 +10,7 @@ internal static class Launcher {
     internal const string InstanceName = @"Local\Mantis20Desktop";
     [STAThread]
     static void Main(string[] args) {
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         Application.EnableVisualStyles();
         bool exit = args.Length == 1 && args[0] == "--exit";
         using (var open = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Open"))
@@ -26,6 +27,8 @@ internal static class Launcher {
                 using (var profileLock = File.Open(Path.Combine(profile, "session.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
                 using (var app = new Tray(profile, open, close)) Application.Run(app);
             } catch (Exception error) {
+                string log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mantis 2.0", "log", "avvio.log");
+                if (File.Exists(log)) File.AppendAllText(log, error.ToString() + Environment.NewLine);
                 MessageBox.Show(error.Message, "Avvio di Mantis 2.0", MessageBoxButtons.OK, MessageBoxIcon.Error);
             } finally { instance.ReleaseMutex(); }
         }
@@ -39,7 +42,7 @@ internal sealed class Tray : ApplicationContext {
     readonly string logPath;
     readonly object logLock = new object();
     volatile string url, failure;
-    bool opened, closing;
+    bool opened, closing, disposed;
     DateTime stopRequested;
 
     internal Tray(string profile, EventWaitHandle open, EventWaitHandle close) {
@@ -123,7 +126,8 @@ internal sealed class Tray : ApplicationContext {
         } catch (IOException) { /* The server already closed the pipe. */ }
     }
     protected override void Dispose(bool disposing) {
-        if (disposing) {
+        if (disposing && !disposed) {
+            disposed = true;
             timer.Dispose();
             tray.Visible = false;
             tray.ContextMenuStrip.Dispose();
