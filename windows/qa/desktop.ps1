@@ -9,8 +9,11 @@ try {
     $media = Get-CimInstance Win32_LogicalDisk | Where-Object VolumeName -eq 'MANTISKIT'
     $root = $media.DeviceID + '\'
     $env:MANTIS_TEST_BROWSER = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
-    if (!(Test-Path $env:MANTIS_TEST_BROWSER)) { throw 'Microsoft Edge assente dalla macchina di prova' }
-    Write-Output ('Browser desktop: Edge ' + (Get-Item $env:MANTIS_TEST_BROWSER).VersionInfo.ProductVersion)
+    $modernBrowser = Join-Path $root 'chrome-headless-shell-win64\chrome-headless-shell.exe'
+    if (Test-Path $modernBrowser) { $env:MANTIS_TEST_BROWSER = $modernBrowser }
+    if (!(Test-Path $env:MANTIS_TEST_BROWSER)) { throw 'Browser assente dalla macchina di prova' }
+    $browser = Get-Item $env:MANTIS_TEST_BROWSER
+    Write-Output ('Browser desktop: ' + $browser.Name + ' ' + $browser.VersionInfo.ProductVersion)
     & (Join-Path $root 'windows\test-install.ps1') -Setup (Join-Path $root 'setup.exe')
     'PASS' | Set-Content (Join-Path $PSScriptRoot 'state.txt')
 } catch {
