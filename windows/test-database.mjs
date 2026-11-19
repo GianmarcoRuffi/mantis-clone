@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -12,9 +12,25 @@ const backups = path.join(temp, 'backup')
 const cli = path.join(payload, 'tools/node_modules/prisma/build/index.js')
 const schema = path.join(payload, 'prisma/schema.prisma')
 const prepare = schema => prepareDatabase({ database: db, backups, cli, schema })
+// Build a fixture from the exact SQL files distributed in the installer.
+function copySchema(destination) {
+  const history = path.join(destination, 'migrations')
+  mkdirSync(history, { recursive: true })
+  copyFileSync(schema, path.join(destination, 'schema.prisma'))
+  const installed = path.join(path.dirname(schema), 'migrations')
+  for (const entry of readdirSync(installed, { withFileTypes: true })) {
+    const dest = path.join(history, entry.name)
+    if (entry.isDirectory()) {
+      mkdirSync(dest)
+      copyFileSync(path.join(installed, entry.name, 'migration.sql'), path.join(dest, 'migration.sql'))
+    } else {
+      copyFileSync(path.join(installed, entry.name), dest)
+    }
+  }
+}
 try {
   const previous = path.join(temp, 'precedente')
-  cpSync(path.dirname(schema), previous, { recursive: true })
+  copySchema(previous)
   const history = path.join(previous, 'migrations')
   const last = readdirSync(history, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort().at(-1)
   rmSync(path.join(history, last), { recursive: true })
@@ -34,7 +50,7 @@ try {
   await assert.rejects(prepare(path.join(previous, 'schema.prisma')), /incompatibile/)
   // A failed deployment must report a readable, pre-migration backup.
   const broken = path.join(temp, 'invalida')
-  cpSync(path.dirname(schema), broken, { recursive: true })
+  copySchema(broken)
   const invalidMigration = path.join(broken, 'migrations', '99999999999999_error')
   mkdirSync(invalidMigration)
   writeFileSync(path.join(invalidMigration, 'migration.sql'), 'INVALID SQL;')
@@ -45,7 +61,7 @@ try {
   assert.equal(safe.prepare('SELECT firstName FROM Player').get().firstName, 'Ada')
   safe.close()
   rmSync(db)
-  cpSync(path.join(backups, files[0]), db)
+  copyFileSync(path.join(backups, files[0]), db)
   await prepare(schema)
   const current = new DatabaseSync(db)
   assert.equal(current.prepare('SELECT firstName FROM Player').get().firstName, 'Ada')
