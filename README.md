@@ -4,7 +4,7 @@ Mantis 2.0 è l’applicazione web locale, basata su Next.js e SQLite, con Prism
 
 ## Mantis su Windows
 
-Su Windows 10 e 11 a 64 bit (Intel/AMD), apri **Mantis-2.0-Setup-x64.exe** e avvia **Mantis 2.0** dal menu Start. L’installer è disponibile nell’artefatto **Mantis-2.0-Windows-x64** delle esecuzioni riuscite del [workflow Windows](https://github.com/GianmarcoRuffi/mantis-old/actions/workflows/windows-distribution.yml). Estrai lo ZIP prima di aprire il setup. L’installazione vale per l’utente Windows corrente e include il runtime. Il gestore si apre nel browser predefinito e funziona anche con Internet scollegato. Sui PC che associano ancora HTTP a Internet Explorer, Mantis apre Microsoft Edge quando è presente.
+Su Windows 10 (versione 2004 o successiva) e Windows 11 a 64 bit (Intel/AMD), apri **Mantis-2.0-Setup-x64.exe** e avvia **Mantis 2.0** dal menu Start. L’installer è disponibile nell’artefatto **Mantis-2.0-Windows-x64** delle esecuzioni riuscite del [workflow Windows](https://github.com/GianmarcoRuffi/mantis-old/actions/workflows/windows-distribution.yml). Estrai lo ZIP prima di aprire il setup. L’installazione vale per l’utente Windows corrente e include il runtime. Il gestore si apre nel browser predefinito e funziona anche con Internet scollegato. Sui PC che associano ancora HTTP a Internet Explorer, Mantis apre Microsoft Edge quando è presente.
 
 Il primo avvio crea un archivio vuoto. Per riaprire la scheda usa il menu Start oppure **Apri Mantis** dall’icona nell’area di notifica, vicino all’orologio. Per fermare il gestionale scegli **Esci** dalla stessa icona. Per aggiornare, esci e apri il nuovo setup con lo stesso account Windows.
 
