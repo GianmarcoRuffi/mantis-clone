@@ -69,6 +69,9 @@ try:
         started = time.monotonic()
         while vm.poll() is None:
             elapsed = time.monotonic() - started
+            if shutil.disk_usage(work).free < 256 * 1024**2:
+                raise RuntimeError('Spazio esaurito sul disco host del collaudo')
+
             if Path('monitor').exists():
                 if elapsed < 22:
                     monitor('sendkey spc')
