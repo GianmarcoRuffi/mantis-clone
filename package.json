@@ -44,6 +44,7 @@
     "eslint": "^8.57.0",
     "eslint-config-next": "^14.2.0",
     "playwright": "^1.65.0",
+    "playwright-edge-ltsc": "npm:playwright-core@1.45.3",
     "postcss": "^8.4.0",
     "prisma": "^5.14.0",
     "tailwindcss": "^3.4.0",
