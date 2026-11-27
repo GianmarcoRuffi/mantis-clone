@@ -243,8 +243,8 @@ test("Windows distribution workflow runs desktop QA after package and promotes t
   );
   assert.match(
     workflow,
-    /desktop:\n[\s\S]*?if:\s*\$\{\{\s*!cancelled\(\)\s*&&\s*\(\s*inputs\.installer_run\s*\|\|\s*needs\.package\.result\s*==\s*'success'\s*\)\s*\}\}/,
-    "desktop QA must run automatically after package success and still allow manual reruns",
+    /desktop:\n[\s\S]*?if:\s*\$\{\{\s*always\(\)\s*&&\s*\(\s*inputs\.installer_run\s*\|\|\s*needs\.package\.result\s*==\s*'success'\s*\)\s*\}\}/,
+    "desktop QA must use always() so explicit installer reruns still run when package is skipped",
   );
   assert.match(
     workflow,
@@ -260,6 +260,11 @@ test("Windows distribution workflow runs desktop QA after package and promotes t
     packageBlock,
     /name:\s*Mantis-2\.0-Windows-x64/,
     "package must not publish the final release artifact before desktop QA passes",
+  );
+  assert.match(
+    publishBlock,
+    /if:\s*\$\{\{\s*!cancelled\(\)\s*&&\s*!inputs\.installer_run\s*\}\}/,
+    "publish must be excluded from explicit installer reruns",
   );
   assert.match(
     publishBlock,
