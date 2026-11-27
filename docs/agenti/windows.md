@@ -12,14 +12,14 @@ La versione desktop di Mantis 2.0 deve rispettare solo questi requisiti di rilas
 
 ## Evidenza richiesta
 
-| Campo | Descrizione |
-| --- | --- |
-| SHA-256 | Hash del file `Mantis-2.0-Setup-x64.exe` |
-| Dimensione | Dimensione in byte dell'installer |
-| VM Windows 10 | Esito PASS del collaudo release gate |
-| VM Windows 11 | Esito PASS del collaudo release gate |
-| Scorciatoie | Presenza dei task Desktop e menu Start |
-| Chiusura X | Evidenza dello shutdown di launcher e server |
+| Campo         | Descrizione                                  |
+| ------------- | -------------------------------------------- |
+| SHA-256       | Hash del file `Mantis-2.0-Setup-x64.exe`     |
+| Dimensione    | Dimensione in byte dell'installer            |
+| VM Windows 10 | Esito PASS del collaudo release gate         |
+| VM Windows 11 | Esito PASS del collaudo release gate         |
+| Scorciatoie   | Presenza dei task Desktop e menu Start       |
+| Chiusura X    | Evidenza dello shutdown di launcher e server |
 
 ## Riferimenti operativi
 

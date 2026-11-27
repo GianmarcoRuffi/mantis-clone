@@ -126,7 +126,10 @@ async function prepareWebView2() {
   );
   if (!sdkResponse.ok)
     throw new Error("Download SDK WebView2 fallito: " + sdkResponse.status);
-  writeFileSync(webView2SdkArchive, Buffer.from(await sdkResponse.arrayBuffer()));
+  writeFileSync(
+    webView2SdkArchive,
+    Buffer.from(await sdkResponse.arrayBuffer()),
+  );
   run("powershell.exe", [
     "-NoProfile",
     "-NonInteractive",
