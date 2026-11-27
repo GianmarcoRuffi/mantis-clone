@@ -263,8 +263,8 @@ test("Windows distribution workflow runs desktop QA after package and promotes t
   );
   assert.match(
     publishBlock,
-    /if:\s*\$\{\{\s*!cancelled\(\)\s*&&\s*!inputs\.installer_run\s*\}\}/,
-    "publish must be excluded from explicit installer reruns",
+    /if:\s*\$\{\{\s*!cancelled\(\)\s*&&\s*!inputs\.installer_run\s*&&\s*needs\.package\.result\s*==\s*'success'\s*&&\s*needs\.desktop\.result\s*==\s*'success'\s*\}\}/,
+    "publish must require package and desktop success while staying excluded from explicit installer reruns",
   );
   assert.match(
     publishBlock,
