@@ -144,7 +144,7 @@ test("Windows package extracts WebView2 with ZipFile, cleans build windows and r
   );
 });
 
-test("Windows installer QA closes the desktop window and verifies both shortcuts", () => {
+test("Windows installer QA covers shortcut selection and shutdown behavior", () => {
   const qa = readFileSync(
     new URL("./test-install.ps1", import.meta.url),
     "utf8",
@@ -156,8 +156,43 @@ test("Windows installer QA closes the desktop window and verifies both shortcuts
   );
   assert.match(
     qa,
+    /\/TASKS=desktopicon(?!,startmenuicon)/,
+    "QA must install a desktop-only shortcut scenario",
+  );
+  assert.match(
+    qa,
+    /\/TASKS=startmenuicon(?!,desktopicon)/,
+    "QA must install a Start menu-only shortcut scenario",
+  );
+  assert.match(
+    qa,
     /WM_CLOSE|0x0010/,
     "QA must close the desktop window through the window close message",
+  );
+  assert.match(
+    qa,
+    /MainWindowHandle/,
+    "QA must wait for the launcher MainWindowHandle before using WM_CLOSE",
+  );
+  assert.match(
+    qa,
+    /--exit/,
+    "QA must retain --exit as a fallback when the window handle is unavailable",
+  );
+  assert.match(
+    qa,
+    /launcher\.HasExited|launcher\.WaitForExit/,
+    "QA must verify the launcher process exits during shutdown",
+  );
+  assert.match(
+    qa,
+    /node(?:\.exe)?/i,
+    "QA must verify the embedded node.exe process lifecycle",
+  );
+  assert.match(
+    qa,
+    /127\.0\.0\.1|Loopback/,
+    "QA must verify the loopback endpoint becomes unavailable after shutdown",
   );
 });
 
