@@ -201,3 +201,69 @@ test("installer provides independent desktop and Start menu tasks", () => {
     "Start menu icon must be conditional",
   );
 });
+
+test("Windows distribution workflow runs desktop QA after package and promotes the tested installer only afterward", () => {
+  const workflow = readFileSync(
+    new URL(
+      "../../.github/workflows/windows-distribution.yml",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const packageIndex = workflow.indexOf("\n  package:\n");
+  const desktopIndex = workflow.indexOf("\n  desktop:\n");
+  const publishIndex = workflow.indexOf("\n  publish:\n");
+  const packageBlock = workflow.slice(packageIndex, desktopIndex);
+  const publishBlock = workflow.slice(publishIndex);
+
+  assert.match(
+    workflow,
+    /\n  package:\n/,
+    "workflow must define a package job",
+  );
+  assert.match(
+    workflow,
+    /\n  desktop:\n/,
+    "workflow must define a desktop job",
+  );
+  assert.match(
+    workflow,
+    /\n  publish:\n/,
+    "workflow must define a publish job",
+  );
+  assert.match(
+    workflow,
+    /desktop:\n[\s\S]*?needs:\s*package/,
+    "desktop QA must wait for the package job",
+  );
+  assert.doesNotMatch(
+    workflow,
+    /contains\(github\.event\.head_commit\.message/,
+    "desktop QA must not depend on a commit-message opt-in",
+  );
+  assert.match(
+    workflow,
+    /desktop:\n[\s\S]*?if:\s*\$\{\{\s*!cancelled\(\)\s*&&\s*\(\s*inputs\.installer_run\s*\|\|\s*needs\.package\.result\s*==\s*'success'\s*\)\s*\}\}/,
+    "desktop QA must run automatically after package success and still allow manual reruns",
+  );
+  assert.match(
+    workflow,
+    /name:\s*\$\{\{\s*inputs\.installer_run\s*&&\s*'Mantis-2\.0-Windows-x64'\s*\|\|\s*'candidato-per-collaudo'\s*\}\}/,
+    "desktop QA must download the current candidate artifact by default",
+  );
+  assert.match(
+    workflow,
+    /run-id:\s*\$\{\{\s*inputs\.installer_run\s*\|\|\s*github\.run_id\s*\}\}/,
+    "desktop QA must use the explicit rerun source or the current workflow run",
+  );
+  assert.doesNotMatch(
+    packageBlock,
+    /name:\s*Mantis-2\.0-Windows-x64/,
+    "package must not publish the final release artifact before desktop QA passes",
+  );
+  assert.match(
+    publishBlock,
+    /needs:\n[\s\S]*?- package\n[\s\S]*?- desktop[\s\S]*?actions\/download-artifact@v4[\s\S]*?name:\s*candidato-per-collaudo[\s\S]*?run-id:\s*\$\{\{\s*github\.run_id\s*\}\}[\s\S]*?actions\/upload-artifact@v4[\s\S]*?name:\s*Mantis-2\.0-Windows-x64/,
+    "the final release artifact must be promoted only after package and desktop QA succeed",
+  );
+});
