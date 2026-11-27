@@ -63,7 +63,8 @@ export async function prepareDatabase({ database, schema, cli, backups }) {
     } finally { migrated.close() }
     if (target !== database) renameSync(target, database)
   } catch (cause) {
-    throw new Error('Preparazione del database fallita.' + (saved ? ' Backup verificato: ' + saved : ''), { cause })
+    const detail = cause instanceof Error && cause.message ? ': ' + cause.message : ''
+    throw new Error('Preparazione del database fallita.' + detail + (saved ? ' Backup verificato: ' + saved : ''), { cause })
   } finally {
     if (target !== database) rmSync(target, { force: true })
   }

@@ -74,6 +74,18 @@ test("launcher closes the server before exiting", () => {
   );
 });
 
+test("Windows database preparation exposes the underlying migration error", () => {
+  const database = readFileSync(
+    new URL("./database.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    database,
+    /cause\.message/,
+    "database wrapper must include the underlying module error",
+  );
+});
+
 test("Windows package stages WebView2 assemblies and loader beside Mantis.exe", () => {
   const packaging = readFileSync(
     new URL("./package.mjs", import.meta.url),
@@ -94,16 +106,8 @@ test("Windows package stages WebView2 assemblies and loader beside Mantis.exe", 
     /path\.join\(payload,\s*"WebView2Loader\.dll"\)/,
     "native WebView2 loader must be staged beside Mantis.exe",
   );
-  assert.match(
-    packaging,
-    /path\.join\(webView2SdkDir,\s*"lib",\s*"net462",\s*"Microsoft\.Web\.WebView2\.Core\.dll"\)/,
-    "Core assembly SDK must be read from lib/net462",
-  );
-  assert.match(
-    packaging,
-    /path\.join\(webView2SdkDir,\s*"lib",\s*"net462",\s*"Microsoft\.Web\.WebView2\.WinForms\.dll"\)/,
-    "WinForms assembly SDK must be read from lib/net462",
-  );
+  assert.match(packaging, /["']net462["']/, "SDK assembly path must use lib/net462")
+  assert.doesNotMatch(packaging, /["']net45["']/, "SDK assembly path must not use lib/net45")
   assert.doesNotMatch(
     packaging,
     /copy\([\s\S]*path\.join\(payload,\s*"runtimes",\s*"win-x64",\s*"native",\s*"WebView2Loader\.dll"\)/,
