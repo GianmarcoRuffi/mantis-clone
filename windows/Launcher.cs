@@ -111,7 +111,7 @@ internal sealed class DesktopWindow : Form {
         Uri destination;
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out destination) ||
             !String.Equals(destination.Scheme, "http", StringComparison.OrdinalIgnoreCase) ||
-            !String.Equals(destination.Host, "127.0.0.1", StringComparison.OrdinalIgnoreCase)) {
+            !destination.IsLoopback) {
             e.Cancel = true;
         }
     }
@@ -123,7 +123,7 @@ internal sealed class DesktopWindow : Form {
         if (line.StartsWith(prefix, StringComparison.Ordinal)) {
             Uri value;
             if (Uri.TryCreate(line.Substring(prefix.Length), UriKind.Absolute, out value) &&
-                value.Scheme == "http" && value.Host == "127.0.0.1") {
+                value.Scheme == "http" && value.IsLoopback) {
                 url = value.AbsoluteUri;
                 if (IsHandleCreated && webView.InvokeRequired)
                     BeginInvoke(new Action(NavigateReady));
@@ -145,10 +145,9 @@ internal sealed class DesktopWindow : Form {
     void TimerTick(object sender, EventArgs e) {
         if (server.HasExited) {
             timer.Stop();
-            closing = true;
             Output("Server terminato. Chiusura di Mantis.");
-            if (!closing && failure != null) ShowFailure(failure);
-            if (IsHandleCreated) BeginInvoke(new Action(CloseAfterServerExit));
+            if (failure != null) ShowFailure(failure);
+            CloseAfterServerExit();
             return;
         }
 
@@ -184,6 +183,7 @@ internal sealed class DesktopWindow : Form {
 
     void CloseAfterServerExit() {
         timer.Stop();
+        closing = true;
         Close();
     }
 

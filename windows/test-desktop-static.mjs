@@ -18,6 +18,21 @@ test("launcher uses a WebView2 window instead of a browser or tray", () => {
     /CoreWebView2/,
     "launcher must create and use a CoreWebView2",
   );
+  assert.match(
+    launcher,
+    /Path\.Combine\(profile,\s*"webview2"\)/,
+    "launcher must store WebView2 data below %LOCALAPPDATA%\\Mantis 2.0\\webview2",
+  );
+  assert.match(
+    launcher,
+    /destination\.IsLoopback/,
+    "launcher must only allow loopback navigation",
+  );
+  assert.match(
+    launcher,
+    /value\.IsLoopback/,
+    "launcher must only accept loopback MANTIS_READY URLs",
+  );
   assert.doesNotMatch(
     launcher,
     /NotifyIcon|Process\.Start\(new ProcessStartInfo\(target/,
@@ -29,8 +44,28 @@ test("launcher closes the server before exiting", () => {
   assert.match(launcher, /FormClosing/, "launcher must handle FormClosing");
   assert.match(
     launcher,
+    /closing = true;[\s\S]*server\.StandardInput\.WriteLine\("exit"\)/,
+    "launcher must enter shutdown before asking the server to exit",
+  );
+  assert.match(
+    launcher,
     /server\.StandardInput\.WriteLine\("exit"\)/,
     "Form closing must request server exit",
+  );
+  assert.match(
+    launcher,
+    /if \(failure != null\) ShowFailure\(failure\);[\s\S]*CloseAfterServerExit\(\);/,
+    "launcher must surface a failure before the final close after server exit",
+  );
+  assert.match(
+    launcher,
+    /DateTime\.UtcNow - stopRequested > TimeSpan\.FromSeconds\(15\)[\s\S]*server\.Kill\(\)/,
+    "launcher must keep force-kill as a 15-second fallback",
+  );
+  assert.match(
+    launcher,
+    /void CloseAfterServerExit\(\)[\s\S]*closing = true;[\s\S]*Close\(\);/,
+    "CloseAfterServerExit must own the final form close",
   );
   assert.match(
     launcher,
