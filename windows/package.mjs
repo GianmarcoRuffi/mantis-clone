@@ -249,12 +249,12 @@ async function build() {
   const version = JSON.parse(
     readFileSync(path.join(root, "package.json"), "utf8"),
   ).version;
+  assertPayloadClean(payload);
   run(iscc, [
     "/Qp",
     "/DAppVersion=" + version,
     path.join(root, "windows", "setup.iss"),
   ]);
-  assertPayloadClean(payload);
   if (!existsSync(setup))
     throw new Error("Installer assente dopo la compilazione.");
   console.log("Installer: " + setup);

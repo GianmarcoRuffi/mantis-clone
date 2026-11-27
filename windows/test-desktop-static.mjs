@@ -66,6 +66,12 @@ test("Windows package extracts WebView2 with ZipFile, cleans build windows and r
     new URL("./package.mjs", import.meta.url),
     "utf8",
   );
+  const payloadGateIndex = packaging.indexOf("assertPayloadClean(payload);");
+  const isccIndex = packaging.indexOf("run(iscc, [");
+  assert.ok(
+    payloadGateIndex !== -1 && isccIndex !== -1 && payloadGateIndex < isccIndex,
+    "payload cleanliness gate must run before the ISCC invocation",
+  );
   assert.match(
     packaging,
     /System\.IO\.Compression\.ZipFile\]::ExtractToDirectory/,
