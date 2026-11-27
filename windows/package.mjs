@@ -140,13 +140,13 @@ async function prepareWebView2() {
     path.join(
       webView2SdkDir,
       "lib",
-      "net45",
+      "net462",
       "Microsoft.Web.WebView2.Core.dll",
     ),
     path.join(
       webView2SdkDir,
       "lib",
-      "net45",
+      "net462",
       "Microsoft.Web.WebView2.WinForms.dll",
     ),
     path.join(
@@ -172,7 +172,7 @@ async function prepareWebView2() {
     path.join(
       webView2SdkDir,
       "lib",
-      "net45",
+      "net462",
       "Microsoft.Web.WebView2.Core.dll",
     ),
     path.join(payload, "Microsoft.Web.WebView2.Core.dll"),
@@ -181,7 +181,7 @@ async function prepareWebView2() {
     path.join(
       webView2SdkDir,
       "lib",
-      "net45",
+      "net462",
       "Microsoft.Web.WebView2.WinForms.dll",
     ),
     path.join(payload, "Microsoft.Web.WebView2.WinForms.dll"),
@@ -266,7 +266,7 @@ async function build() {
     "v4.0.30319",
     "csc.exe",
   );
-  const sdkLib = path.join(webView2SdkDir, "lib", "net45");
+  const sdkLib = path.join(webView2SdkDir, "lib", "net462");
   run(csc, [
     "/nologo",
     "/target:winexe",

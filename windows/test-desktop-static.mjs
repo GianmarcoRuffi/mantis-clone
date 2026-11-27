@@ -94,15 +94,15 @@ test("Windows package stages WebView2 assemblies and loader beside Mantis.exe", 
     /path\.join\(payload,\s*"WebView2Loader\.dll"\)/,
     "native WebView2 loader must be staged beside Mantis.exe",
   );
-  assert.doesNotMatch(
+  assert.match(
     packaging,
-    /copy\([\s\S]*path\.join\(payload,\s*"lib",\s*"net45",\s*"Microsoft\.Web\.WebView2\.Core\.dll"\)/,
-    "Core assembly runtime copy must not be staged under lib/net45",
+    /path\.join\(webView2SdkDir,\s*"lib",\s*"net462",\s*"Microsoft\.Web\.WebView2\.Core\.dll"\)/,
+    "Core assembly SDK must be read from lib/net462",
   );
-  assert.doesNotMatch(
+  assert.match(
     packaging,
-    /copy\([\s\S]*path\.join\(payload,\s*"lib",\s*"net45",\s*"Microsoft\.Web\.WebView2\.WinForms\.dll"\)/,
-    "WinForms assembly runtime copy must not be staged under lib/net45",
+    /path\.join\(webView2SdkDir,\s*"lib",\s*"net462",\s*"Microsoft\.Web\.WebView2\.WinForms\.dll"\)/,
+    "WinForms assembly SDK must be read from lib/net462",
   );
   assert.doesNotMatch(
     packaging,
