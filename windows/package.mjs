@@ -26,7 +26,8 @@ const webView2SdkArchive = path.join(
 );
 const webView2SdkDir = path.join(output, "webview2-sdk");
 const webView2RuntimeUrl =
-  "https://go.microsoft.com/fwlink/p/?LinkId=2124703&Channel=Stable&language=en&arch=x64";
+  "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/58f85fae-b5f5-4443-9b8d-6d4cf627d6f6/MicrosoftEdgeWebView2RuntimeInstallerX64.exe";
+const webView2StandaloneMinimumBytes = 100 * 1024 * 1024;
 const env = {
   ...process.env,
   MANTIS_STANDALONE: "1",
@@ -64,7 +65,8 @@ function copy(from, to) {
         (/(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
           lowerPath,
         ) &&
-          !/sqlite/i.test(lowerPath)) ||
+          !/sqlite/i.test(lowerPath) &&
+          !/schema-engine-windows\.exe$/i.test(lowerPath)) ||
         (/(?:linux|debian)/i.test(lowerPath) &&
           /(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
             lowerPath,
@@ -98,7 +100,8 @@ function assertPayloadClean(rootDir) {
       (/(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
         lowerPath,
       ) &&
-        !/sqlite/i.test(lowerPath))
+        !/sqlite/i.test(lowerPath) &&
+        !/schema-engine-windows\.exe$/i.test(lowerPath))
     ) {
       throw new Error(
         "Payload contains stale or unsupported file: " + fullPath,
@@ -168,7 +171,17 @@ async function prepareWebView2() {
     throw new Error(
       "Download runtime WebView2 fallito: " + runtimeResponse.status,
     );
-  writeFileSync(runtime, Buffer.from(await runtimeResponse.arrayBuffer()));
+  const runtimeResponseUrl = new URL(runtimeResponse.url);
+  const runtimeBytes = Buffer.from(await runtimeResponse.arrayBuffer());
+  if (
+    !runtimeResponseUrl.pathname.endsWith(
+      "/MicrosoftEdgeWebView2RuntimeInstallerX64.exe",
+    ) ||
+    runtimeBytes.length < webView2StandaloneMinimumBytes
+  ) {
+    throw new Error("Il download WebView2 non è lo standalone x64 offline.");
+  }
+  writeFileSync(runtime, runtimeBytes);
   if (!existsSync(runtime))
     throw new Error("WebView2 runtime assente: " + runtime);
 
@@ -222,6 +235,16 @@ export function stage() {
   for (const name of ["database.mjs", "start.mjs"])
     copy(path.join(root, "windows", name), path.join(payload, name));
   copyPrismaTool("prisma");
+  const schemaEngine = path.join(
+    payload,
+    "tools",
+    "node_modules",
+    "@prisma",
+    "engines",
+    "schema-engine-windows.exe",
+  );
+  if (!existsSync(schemaEngine))
+    throw new Error("Prisma schema-engine Windows assente: " + schemaEngine);
 }
 
 async function build() {

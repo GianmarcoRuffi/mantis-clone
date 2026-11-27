@@ -195,6 +195,45 @@ test("Windows package extracts WebView2 with ZipFile, cleans build windows and r
   );
 });
 
+test("Windows package bundles the offline Evergreen x64 runtime", () => {
+  const packaging = readFileSync(
+    new URL("./package.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    packaging,
+    /MicrosoftEdgeWebView2RuntimeInstallerX64\.exe/,
+    "the payload must use Microsoft's Evergreen Standalone x64 installer",
+  );
+  assert.match(
+    packaging,
+    /runtimeResponse\.url[\s\S]*MicrosoftEdgeWebView2RuntimeInstallerX64\.exe/,
+    "the final response must be verified as the x64 standalone runtime",
+  );
+  assert.match(
+    packaging,
+    /webView2StandaloneMinimumBytes\s*=\s*100\s*\*\s*1024\s*\*\s*1024/,
+    "the package must reject the small network-dependent bootstrapper",
+  );
+});
+
+test("Windows package retains the Prisma Windows schema engine for offline migrations", () => {
+  const packaging = readFileSync(
+    new URL("./package.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    packaging,
+    /schema-engine-windows\.exe/,
+    "the SQLite migration schema engine must be included in the payload",
+  );
+  assert.match(
+    packaging,
+    /const schemaEngine = path\.join\([\s\S]*?"tools",\s*"node_modules",\s*"@prisma",\s*"engines",\s*"schema-engine-windows\.exe"/,
+    "the schema engine must remain where Prisma resolves its CLI binaries",
+  );
+});
+
 test("Windows installer QA has progress markers and a bounded overall deadline", () => {
   const qa = readFileSync(
     new URL("./test-install.ps1", import.meta.url),
@@ -235,12 +274,12 @@ test("Windows installer QA covers shortcut selection and shutdown behavior", () 
   );
   assert.match(
     qa,
-    /while \(\[datetime\]::UtcNow -lt \$end\) \{\s+\$launcher\.Refresh\(\)\s+\$handle = \$launcher\.MainWindowHandle\s+if \(\$handle -ne \[IntPtr\]::Zero\) \{ break \}\s+Start-Sleep -Milliseconds 100\s+\}\s+\$usedWindowHandle = \$handle -ne \[IntPtr\]::Zero\s+if \(\$handle -ne \[IntPtr\]::Zero\) \{\s+\[MantisWindow\]::SendMessage\(\$handle, 0x0010, \[IntPtr\]::Zero, \[IntPtr\]::Zero\)\s+\} else \{\s+if \(!\$AllowHandleFallback\) \{ throw 'MainWindowHandle non disponibile per la chiusura WM_CLOSE\.' \}\s+Start-Process \$exe -ArgumentList '--exit' -Wait\s+\}\s+if \(!\$launcher\.WaitForExit\(30000\)\) \{/,
+    /while \(\[datetime\]::UtcNow -lt \$end\) \{\s+(?:Assert-QADeadline\s+)?\$launcher\.Refresh\(\)\s+\$handle = \$launcher\.MainWindowHandle\s+if \(\$handle -ne \[IntPtr\]::Zero\) \{ break \}\s+Start-Sleep -Milliseconds 100\s+\}\s+\$usedWindowHandle = \$handle -ne \[IntPtr\]::Zero\s+if \(\$handle -ne \[IntPtr\]::Zero\) \{\s+\[MantisWindow\]::SendMessage\(\$handle, 0x0010, \[IntPtr\]::Zero, \[IntPtr\]::Zero\)\s+\} else \{\s+if \(!\$AllowHandleFallback\) \{ throw 'MainWindowHandle non disponibile per la chiusura WM_CLOSE\.' \}\s+Start-Process \$exe -ArgumentList '--exit' -Wait\s+\}\s+if \(!\$launcher\.WaitForExit\(30000\)\) \{/,
     "QA must close the desktop window through the MainWindowHandle / WM_CLOSE / WaitForExit block",
   );
   assert.match(
     qa,
-    /if \(\$serverProcessId\) \{\s+\$nodeEnd = \[datetime\]::UtcNow\.AddSeconds\(30\)\s+while \(\[datetime\]::UtcNow -lt \$nodeEnd\) \{\s+if \(!\(Get-Process -Id \$serverProcessId -ErrorAction SilentlyContinue\)\) \{ break \}\s+Start-Sleep -Milliseconds 200\s+\}\s+if \(Get-Process -Id \$serverProcessId -ErrorAction SilentlyContinue\) \{\s+throw 'node\.exe non si è chiuso\.'\s+\}\s+\}/,
+    /if \(\$serverProcessId\) \{\s+\$nodeEnd = \[datetime\]::UtcNow\.AddSeconds\(30\)\s+while \(\[datetime\]::UtcNow -lt \$nodeEnd\) \{\s+(?:Assert-QADeadline\s+)?if \(!\(Get-Process -Id \$serverProcessId -ErrorAction SilentlyContinue\)\) \{ break \}\s+Start-Sleep -Milliseconds 200\s+\}\s+if \(Get-Process -Id \$serverProcessId -ErrorAction SilentlyContinue\) \{\s+throw 'node\.exe non si è chiuso\.'\s+\}\s+\}/,
     "QA must wait for the embedded node.exe process to terminate",
   );
   assert.match(

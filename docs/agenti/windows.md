@@ -10,6 +10,8 @@ La versione desktop di Mantis 2.0 deve rispettare solo questi requisiti di rilas
 - Il rilascio passa solo se le VM Windows 10 e Windows 11 restituiscono PASS.
 - L'evidenza del rilascio deve includere SHA-256 e dimensione dell'installer.
 
+Il payload deve includere l'installer Evergreen Standalone x64 di WebView2, non il bootstrapper dipendente dalla rete, e `schema-engine-windows.exe` per le migrazioni Prisma offline. Il builder verifica entrambi prima di creare l'installer; `node --test windows/test-desktop-static.mjs` copre queste garanzie.
+
 ## Evidenza richiesta
 
 | Campo         | Descrizione                                  |
