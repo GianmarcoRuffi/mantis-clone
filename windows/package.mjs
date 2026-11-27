@@ -20,6 +20,11 @@ const nodeVersion = "22.23.4";
 const nodeHash =
   "dccc52de28d8df2ee22d2062424f8c563070d95d8ad70c54c4bf01d590dec14f";
 const webView2SdkVersion = "1.0.2592.51";
+const webView2SdkArchive = path.join(
+  output,
+  "Microsoft.Web.WebView2." + webView2SdkVersion + ".nupkg",
+);
+const webView2SdkDir = path.join(output, "webview2-sdk");
 const webView2RuntimeUrl =
   "https://go.microsoft.com/fwlink/p/?LinkId=2124703&Channel=Stable&language=en&arch=x64";
 const env = {
@@ -112,31 +117,42 @@ function copyPrismaTool(name, copied = new Set()) {
 }
 
 async function prepareWebView2() {
-  const sdkArchive = path.join(
-    output,
-    "Microsoft.Web.WebView2." + webView2SdkVersion + ".nupkg",
-  );
-  const sdkDir = path.join(output, "webview2-sdk");
   const runtime = path.join(payload, "MicrosoftEdgeWebview2Setup.exe");
-  rmSync(sdkDir, { recursive: true, force: true });
-  mkdirSync(sdkDir, { recursive: true });
+  rmSync(webView2SdkDir, { recursive: true, force: true });
+  mkdirSync(webView2SdkDir, { recursive: true });
   const sdkResponse = await fetch(
     "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/" +
       webView2SdkVersion,
   );
   if (!sdkResponse.ok)
     throw new Error("Download SDK WebView2 fallito: " + sdkResponse.status);
-  writeFileSync(sdkArchive, Buffer.from(await sdkResponse.arrayBuffer()));
+  writeFileSync(webView2SdkArchive, Buffer.from(await sdkResponse.arrayBuffer()));
   run("powershell.exe", [
     "-NoProfile",
     "-NonInteractive",
     "-Command",
-    `$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${sdkArchive}', '${sdkDir}')`,
+    `$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${webView2SdkArchive}', '${webView2SdkDir}')`,
   ]);
   for (const file of [
-    path.join(sdkDir, "lib", "net45", "Microsoft.Web.WebView2.Core.dll"),
-    path.join(sdkDir, "lib", "net45", "Microsoft.Web.WebView2.WinForms.dll"),
-    path.join(sdkDir, "runtimes", "win-x64", "native", "WebView2Loader.dll"),
+    path.join(
+      webView2SdkDir,
+      "lib",
+      "net45",
+      "Microsoft.Web.WebView2.Core.dll",
+    ),
+    path.join(
+      webView2SdkDir,
+      "lib",
+      "net45",
+      "Microsoft.Web.WebView2.WinForms.dll",
+    ),
+    path.join(
+      webView2SdkDir,
+      "runtimes",
+      "win-x64",
+      "native",
+      "WebView2Loader.dll",
+    ),
   ]) {
     if (!existsSync(file)) throw new Error("WebView2 file assente: " + file);
   }
@@ -150,16 +166,32 @@ async function prepareWebView2() {
     throw new Error("WebView2 runtime assente: " + runtime);
 
   copy(
-    path.join(sdkDir, "lib", "net45", "Microsoft.Web.WebView2.Core.dll"),
-    path.join(payload, "lib", "net45", "Microsoft.Web.WebView2.Core.dll"),
+    path.join(
+      webView2SdkDir,
+      "lib",
+      "net45",
+      "Microsoft.Web.WebView2.Core.dll",
+    ),
+    path.join(payload, "Microsoft.Web.WebView2.Core.dll"),
   );
   copy(
-    path.join(sdkDir, "lib", "net45", "Microsoft.Web.WebView2.WinForms.dll"),
-    path.join(payload, "lib", "net45", "Microsoft.Web.WebView2.WinForms.dll"),
+    path.join(
+      webView2SdkDir,
+      "lib",
+      "net45",
+      "Microsoft.Web.WebView2.WinForms.dll",
+    ),
+    path.join(payload, "Microsoft.Web.WebView2.WinForms.dll"),
   );
   copy(
-    path.join(sdkDir, "runtimes", "win-x64", "native", "WebView2Loader.dll"),
-    path.join(payload, "runtimes", "win-x64", "native", "WebView2Loader.dll"),
+    path.join(
+      webView2SdkDir,
+      "runtimes",
+      "win-x64",
+      "native",
+      "WebView2Loader.dll",
+    ),
+    path.join(payload, "WebView2Loader.dll"),
   );
 }
 
@@ -231,7 +263,7 @@ async function build() {
     "v4.0.30319",
     "csc.exe",
   );
-  const sdkLib = path.join(payload, "lib", "net45");
+  const sdkLib = path.join(webView2SdkDir, "lib", "net45");
   run(csc, [
     "/nologo",
     "/target:winexe",

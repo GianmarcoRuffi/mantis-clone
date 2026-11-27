@@ -81,18 +81,33 @@ test("Windows package stages WebView2 assemblies and loader beside Mantis.exe", 
   );
   assert.match(
     packaging,
-    /Microsoft\.Web\.WebView2\.Core\.dll/,
-    "Core assembly must be staged",
+    /path\.join\(payload,\s*"Microsoft\.Web\.WebView2\.Core\.dll"\)/,
+    "Core assembly must be staged beside Mantis.exe",
   );
   assert.match(
     packaging,
-    /Microsoft\.Web\.WebView2\.WinForms\.dll/,
-    "WinForms assembly must be staged",
+    /path\.join\(payload,\s*"Microsoft\.Web\.WebView2\.WinForms\.dll"\)/,
+    "WinForms assembly must be staged beside Mantis.exe",
   );
   assert.match(
     packaging,
-    /WebView2Loader\.dll/,
-    "native WebView2 loader must be staged",
+    /path\.join\(payload,\s*"WebView2Loader\.dll"\)/,
+    "native WebView2 loader must be staged beside Mantis.exe",
+  );
+  assert.doesNotMatch(
+    packaging,
+    /copy\([\s\S]*path\.join\(payload,\s*"lib",\s*"net45",\s*"Microsoft\.Web\.WebView2\.Core\.dll"\)/,
+    "Core assembly runtime copy must not be staged under lib/net45",
+  );
+  assert.doesNotMatch(
+    packaging,
+    /copy\([\s\S]*path\.join\(payload,\s*"lib",\s*"net45",\s*"Microsoft\.Web\.WebView2\.WinForms\.dll"\)/,
+    "WinForms assembly runtime copy must not be staged under lib/net45",
+  );
+  assert.doesNotMatch(
+    packaging,
+    /copy\([\s\S]*path\.join\(payload,\s*"runtimes",\s*"win-x64",\s*"native",\s*"WebView2Loader\.dll"\)/,
+    "WebView2 loader runtime copy must not be staged under runtimes/win-x64/native",
   );
 });
 
@@ -119,18 +134,18 @@ test("Windows package extracts WebView2 with ZipFile, cleans build windows and r
   );
   assert.match(
     packaging,
-    /path\.join\(payload,\s*"lib",\s*"net45",\s*"Microsoft\.Web\.WebView2\.Core\.dll"\)/,
-    "the staged payload must verify the WebView2 Core DLL path",
+    /path\.join\(payload,\s*"Microsoft\.Web\.WebView2\.Core\.dll"\)/,
+    "the staged payload must verify the WebView2 Core DLL path at payload root",
   );
   assert.match(
     packaging,
-    /path\.join\(payload,\s*"lib",\s*"net45",\s*"Microsoft\.Web\.WebView2\.WinForms\.dll"\)/,
-    "the staged payload must verify the WebView2 WinForms DLL path",
+    /path\.join\(payload,\s*"Microsoft\.Web\.WebView2\.WinForms\.dll"\)/,
+    "the staged payload must verify the WebView2 WinForms DLL path at payload root",
   );
   assert.match(
     packaging,
-    /path\.join\(payload,\s*"runtimes",\s*"win-x64",\s*"native",\s*"WebView2Loader\.dll"\)/,
-    "the staged payload must verify the native WebView2 loader path",
+    /path\.join\(payload,\s*"WebView2Loader\.dll"\)/,
+    "the staged payload must verify the native WebView2 loader path at payload root",
   );
   assert.match(
     packaging,
