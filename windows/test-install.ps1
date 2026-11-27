@@ -11,7 +11,7 @@ $script:qaStep = 'inizio'
 $script:qaDeadline = [datetime]::UtcNow.AddMinutes(12)
 function Set-QAStep([string]$Step) {
     $script:qaStep = $Step
-    Write-Output "QA_STEP $Step"
+    Write-Host "QA_STEP $Step"
 }
 function Assert-QADeadline {
     if ([datetime]::UtcNow -gt $script:qaDeadline) {

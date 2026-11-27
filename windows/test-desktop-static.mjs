@@ -203,6 +203,11 @@ test("Windows installer QA has progress markers and a bounded overall deadline",
   assert.match(qa, /QA_STEP/, "installer QA must emit progress markers");
   assert.match(
     qa,
+    /Write-Host\s+"QA_STEP/,
+    "QA markers must not pollute PowerShell pipeline return values",
+  );
+  assert.match(
+    qa,
     /AddMinutes\(12\)|AddSeconds\(720\)/,
     "installer QA must have a 12-minute overall deadline",
   );
