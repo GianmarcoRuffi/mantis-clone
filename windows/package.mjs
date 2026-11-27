@@ -42,18 +42,58 @@ function copy(from, to) {
     recursive: true,
     dereference: true,
     filter(file) {
+      const basename = path.basename(file);
+      const lowerPath = file.toLowerCase();
       if (
         /^(?:\.env(?:\..*)?|\.dev\.vars.*|.*\.(?:db(?:-.*)?|sqlite3?|mdb|pem))$/i.test(
-          path.basename(file),
+          basename,
         )
       ) {
         throw new Error(
-          "File privato nella distribuzione: " + path.basename(file),
+          "File privato nella distribuzione: " + basename,
         );
+      }
+      if (
+        /(?:^|[\\/])(?:readme|changelog|test)[^\\/]*$/i.test(lowerPath) ||
+        /\.(?:map|d\.ts)$/i.test(basename) ||
+        /(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
+          lowerPath,
+        ) && !/sqlite/i.test(lowerPath) ||
+        /(?:linux|debian)/i.test(lowerPath) &&
+          /(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
+            lowerPath,
+          )
+      ) {
+        return false;
       }
       return true;
     },
   });
+}
+
+function assertPayloadClean(rootDir) {
+  for (const entry of readdirSync(rootDir, { withFileTypes: true })) {
+    const fullPath = path.join(rootDir, entry.name);
+    if (entry.isDirectory()) {
+      assertPayloadClean(fullPath);
+      continue;
+    }
+    const lowerPath = fullPath.toLowerCase();
+    const basename = entry.name;
+    if (
+      /\.(?:map|d\.ts)$/i.test(basename) ||
+      /(?:^|[\\/])(?:readme|changelog|test)[^\\/]*$/i.test(lowerPath) ||
+      /(?:linux|debian)/i.test(lowerPath) &&
+        /(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
+          lowerPath,
+        ) ||
+      /(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
+        lowerPath,
+      ) && !/sqlite/i.test(lowerPath)
+    ) {
+      throw new Error("Payload contains stale or unsupported file: " + fullPath);
+    }
+  }
 }
 
 // The migration CLI has separate runtime dependencies from the traced web server.
@@ -89,27 +129,35 @@ async function prepareWebView2() {
     "-NoProfile",
     "-NonInteractive",
     "-Command",
-    `Expand-Archive -LiteralPath '${sdkArchive}' -DestinationPath '${sdkDir}' -Force`,
+    `$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${sdkArchive}', '${sdkDir}')`,
   ]);
+  for (const file of [
+    path.join(sdkDir, "lib", "net45", "Microsoft.Web.WebView2.Core.dll"),
+    path.join(sdkDir, "lib", "net45", "Microsoft.Web.WebView2.WinForms.dll"),
+    path.join(sdkDir, "runtimes", "win-x64", "native", "WebView2Loader.dll"),
+  ]) {
+    if (!existsSync(file)) throw new Error("WebView2 file assente: " + file);
+  }
   const runtimeResponse = await fetch(webView2RuntimeUrl);
   if (!runtimeResponse.ok)
     throw new Error(
       "Download runtime WebView2 fallito: " + runtimeResponse.status,
     );
   writeFileSync(runtime, Buffer.from(await runtimeResponse.arrayBuffer()));
+  if (!existsSync(runtime))
+    throw new Error("WebView2 runtime assente: " + runtime);
 
-  const sdkLib = path.join(sdkDir, "lib", "net45");
   copy(
-    path.join(sdkLib, "Microsoft.Web.WebView2.Core.dll"),
-    path.join(payload, "Microsoft.Web.WebView2.Core.dll"),
+    path.join(sdkDir, "lib", "net45", "Microsoft.Web.WebView2.Core.dll"),
+    path.join(payload, "lib", "net45", "Microsoft.Web.WebView2.Core.dll"),
   );
   copy(
-    path.join(sdkLib, "Microsoft.Web.WebView2.WinForms.dll"),
-    path.join(payload, "Microsoft.Web.WebView2.WinForms.dll"),
+    path.join(sdkDir, "lib", "net45", "Microsoft.Web.WebView2.WinForms.dll"),
+    path.join(payload, "lib", "net45", "Microsoft.Web.WebView2.WinForms.dll"),
   );
   copy(
     path.join(sdkDir, "runtimes", "win-x64", "native", "WebView2Loader.dll"),
-    path.join(payload, "WebView2Loader.dll"),
+    path.join(payload, "runtimes", "win-x64", "native", "WebView2Loader.dll"),
   );
 }
 
@@ -154,8 +202,9 @@ async function build() {
       "Compilare in un checkout pulito senza configurazioni private.",
     );
   }
+  rmSync(output, { recursive: true, force: true });
+  mkdirSync(output, { recursive: true });
   const setup = path.join(output, "Mantis-2.0-Setup-x64.exe");
-  rmSync(setup, { force: true });
   run(process.execPath, [
     path.join(modules, "prisma/build/index.js"),
     "generate",
@@ -180,7 +229,7 @@ async function build() {
     "v4.0.30319",
     "csc.exe",
   );
-  const sdkLib = path.join(output, "webview2-sdk", "lib", "net45");
+  const sdkLib = path.join(payload, "lib", "net45");
   run(csc, [
     "/nologo",
     "/target:winexe",
@@ -205,6 +254,7 @@ async function build() {
     "/DAppVersion=" + version,
     path.join(root, "windows", "setup.iss"),
   ]);
+  assertPayloadClean(payload);
   if (!existsSync(setup))
     throw new Error("Installer assente dopo la compilazione.");
   console.log("Installer: " + setup);

@@ -61,6 +61,48 @@ test("Windows package stages WebView2 assemblies and loader beside Mantis.exe", 
   );
 });
 
+test("Windows package extracts WebView2 with ZipFile, cleans build windows and rejects stale payload files", () => {
+  const packaging = readFileSync(
+    new URL("./package.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    packaging,
+    /System\.IO\.Compression\.ZipFile\]::ExtractToDirectory/,
+    "WebView2 SDK must use explicit ZipFile extraction",
+  );
+  assert.match(
+    packaging,
+    /rmSync\(output,\s*\{\s*recursive:\s*true,\s*force:\s*true\s*\}\)/,
+    "the full build/windows directory must be removed before staging",
+  );
+  assert.match(
+    packaging,
+    /path\.join\(payload,\s*"lib",\s*"net45",\s*"Microsoft\.Web\.WebView2\.Core\.dll"\)/,
+    "the staged payload must verify the WebView2 Core DLL path",
+  );
+  assert.match(
+    packaging,
+    /path\.join\(payload,\s*"lib",\s*"net45",\s*"Microsoft\.Web\.WebView2\.WinForms\.dll"\)/,
+    "the staged payload must verify the WebView2 WinForms DLL path",
+  );
+  assert.match(
+    packaging,
+    /path\.join\(payload,\s*"runtimes",\s*"win-x64",\s*"native",\s*"WebView2Loader\.dll"\)/,
+    "the staged payload must verify the native WebView2 loader path",
+  );
+  assert.match(
+    packaging,
+    /MicrosoftEdgeWebview2Setup\.exe/,
+    "the staged payload must keep the Evergreen runtime installer",
+  );
+  assert.match(
+    packaging,
+    /\.(?:map|d\.ts)|README|CHANGELOG|test|linux|debian|sqlite|sqlite3|sqlite\b/i,
+    "payload gating must reject stale docs, maps, tests and non-SQLite engine names",
+  );
+});
+
 test("Windows installer QA closes the desktop window and verifies both shortcuts", () => {
   const qa = readFileSync(
     new URL("./test-install.ps1", import.meta.url),
