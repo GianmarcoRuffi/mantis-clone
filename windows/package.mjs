@@ -49,20 +49,19 @@ function copy(from, to) {
           basename,
         )
       ) {
-        throw new Error(
-          "File privato nella distribuzione: " + basename,
-        );
+        throw new Error("File privato nella distribuzione: " + basename);
       }
       if (
         /(?:^|[\\/])(?:readme|changelog|test)[^\\/]*$/i.test(lowerPath) ||
         /\.(?:map|d\.ts)$/i.test(basename) ||
-        /(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
+        (/(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
           lowerPath,
-        ) && !/sqlite/i.test(lowerPath) ||
-        /(?:linux|debian)/i.test(lowerPath) &&
+        ) &&
+          !/sqlite/i.test(lowerPath)) ||
+        (/(?:linux|debian)/i.test(lowerPath) &&
           /(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
             lowerPath,
-          )
+          ))
       ) {
         return false;
       }
@@ -83,15 +82,18 @@ function assertPayloadClean(rootDir) {
     if (
       /\.(?:map|d\.ts)$/i.test(basename) ||
       /(?:^|[\\/])(?:readme|changelog|test)[^\\/]*$/i.test(lowerPath) ||
-      /(?:linux|debian)/i.test(lowerPath) &&
+      (/(?:linux|debian)/i.test(lowerPath) &&
         /(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
           lowerPath,
-        ) ||
-      /(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
+        )) ||
+      (/(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
         lowerPath,
-      ) && !/sqlite/i.test(lowerPath)
+      ) &&
+        !/sqlite/i.test(lowerPath))
     ) {
-      throw new Error("Payload contains stale or unsupported file: " + fullPath);
+      throw new Error(
+        "Payload contains stale or unsupported file: " + fullPath,
+      );
     }
   }
 }
