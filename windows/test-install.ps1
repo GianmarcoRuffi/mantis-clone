@@ -7,9 +7,17 @@ if ((Test-Path $profileDir) -or (Test-Path $app)) { throw 'Serve un profilo di t
 $exe = Join-Path $app 'Mantis.exe'
 $node = Join-Path $app 'node.exe'
 $log = Join-Path $profileDir 'log\avvio.log'
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class MantisWindow {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+}
+'@
 
 function Install {
-    $result = Start-Process $Setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER' -Wait -PassThru
+    $result = Start-Process $Setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/TASKS=desktopicon,startmenuicon' -Wait -PassThru
     if ($result.ExitCode -ne 0) { throw "Setup: $($result.ExitCode)" }
 }
 function Start-Mantis {
@@ -29,7 +37,19 @@ function Start-Mantis {
     throw 'Avvio del gestionale fallito.'
 }
 function Stop-Mantis {
-    Start-Process $exe -ArgumentList '--exit' -Wait
+    $end = [datetime]::UtcNow.AddSeconds(10)
+    $handle = [IntPtr]::Zero
+    while ([datetime]::UtcNow -lt $end) {
+        $launcher.Refresh()
+        $handle = $launcher.MainWindowHandle
+        if ($handle -ne [IntPtr]::Zero) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    if ($handle -ne [IntPtr]::Zero) {
+        [MantisWindow]::SendMessage($handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+    } else {
+        Start-Process $exe -ArgumentList '--exit' -Wait
+    }
     if (!$launcher.WaitForExit(30000)) {
         Get-Content -Encoding UTF8 $log -Tail 15 | Out-Host
         throw 'Il launcher non si è chiuso.'
@@ -41,6 +61,11 @@ function Test-Node([string[]]$Arguments) {
 }
 
 Install
+$desktopShortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Mantis 2.0.lnk'
+$startMenuShortcut = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\Mantis 2.0.lnk'
+if (!(Test-Path $desktopShortcut) -or !(Test-Path $startMenuShortcut)) {
+    throw 'Le scorciatoie Desktop/menu Start richieste non sono state create.'
+}
 $occupied = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 3000)
 $occupied.Start()
 try {

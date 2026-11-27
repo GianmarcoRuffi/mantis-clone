@@ -4,9 +4,9 @@ Mantis 2.0 è l’applicazione web locale, basata su Next.js e SQLite, con Prism
 
 ## Mantis su Windows
 
-Su Windows 10 (versione 2004 o successiva) e Windows 11 a 64 bit (Intel/AMD), apri **Mantis-2.0-Setup-x64.exe** e avvia **Mantis 2.0** dal menu Start. Scarica l’[installer 2.0.2 verificato](https://github.com/GianmarcoRuffi/mantis-old/actions/runs/44510814451/artifacts/14523406047). Estrai lo ZIP prima di aprire il setup. L’installazione vale per l’utente Windows corrente e include il runtime. Il gestore si apre nel browser predefinito e funziona anche con Internet scollegato. Prima dell’uso offline, scegli come browser predefinito una versione aggiornata di Edge, Chrome o Firefox. La 2.0.2 richiede Edge, Chrome o Firefox 111 o successivi. Edge 92 incluso nell’immagine originale di Windows 10 LTSC 2021 non completa il torneo. Se Windows associa ancora HTTP a Internet Explorer, Mantis prova ad aprire Edge.
+Su Windows 10 (versione 2004 o successiva) e Windows 11 a 64 bit (Intel/AMD), apri **Mantis-2.0-Setup-x64.exe** e avvia **Mantis 2.0** dal menu Start o dal desktop. Nella pagina delle attività di installazione puoi scegliere separatamente le due icone. Il collegamento nel menu Start è selezionato per default; l’icona sul desktop no. Il gestore si apre in una finestra desktop dedicata senza terminale o browser esterno. Il server Next resta locale e nascosto finché la finestra è aperta.
 
-Il primo avvio crea un archivio vuoto. Per riaprire la scheda usa il menu Start oppure **Apri Mantis** dall’icona nell’area di notifica, vicino all’orologio. Per fermare il gestionale scegli **Esci** dalla stessa icona. Per aggiornare, esci e apri il nuovo setup con lo stesso account Windows.
+Il primo avvio crea un archivio vuoto. Puoi riaprire la finestra tramite la scorciatoia selezionata nell’installer. Chiudi Mantis usando la X della finestra: il launcher arresta anche il server locale e non lascia processi in esecuzione. Per aggiornare, chiudi Mantis e apri il nuovo setup con lo stesso account Windows.
 
 ### Trasferire e ripristinare un torneo
 
@@ -288,7 +288,6 @@ set +a
 export PATH="$HOME/.local/share/mantis/online/pg-tools/usr/lib/postgresql/18/bin:$PATH"
 export LD_LIBRARY_PATH="$HOME/.local/share/mantis/online/pg-tools/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 ```
-
 
 - `python3 scripts/import-online.py` confronta le identità dei 373 giocatori Access con SQLite e importa le corrispondenze nel database configurato.
 - `python3 scripts/backup-online.py /percorso/nuovo.dump` crea una copia privata con dati, hash delle password dello staff e schema.

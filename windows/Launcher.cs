@@ -2,11 +2,12 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
-using System.Runtime.InteropServices;
-using Microsoft.Win32;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
 
 internal static class Launcher {
     internal const string InstanceName = @"Local\Mantis20Desktop";
@@ -27,7 +28,7 @@ internal static class Launcher {
                 string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mantis 2.0");
                 Directory.CreateDirectory(profile);
                 using (var profileLock = File.Open(Path.Combine(profile, "session.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
-                using (var app = new Tray(profile, open, close)) Application.Run(app);
+                using (var window = new DesktopWindow(profile, open, close)) Application.Run(window);
             } catch (Exception error) {
                 string log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mantis 2.0", "log", "avvio.log");
                 if (File.Exists(log)) File.AppendAllText(log, error.ToString() + Environment.NewLine);
@@ -37,62 +38,82 @@ internal static class Launcher {
     }
 }
 
-internal sealed class Tray : ApplicationContext {
+internal sealed class DesktopWindow : Form {
     readonly Process server = new Process();
-    readonly NotifyIcon tray = new NotifyIcon();
+    readonly WebView2 webView = new WebView2();
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+    readonly EventWaitHandle open;
+    readonly EventWaitHandle close;
+    readonly string profile;
     readonly string logPath;
     readonly object logLock = new object();
     volatile string url, failure;
-    bool opened, closing, disposed;
+    bool closing, disposed;
     DateTime stopRequested;
 
-    internal Tray(string profile, EventWaitHandle open, EventWaitHandle close) {
-        string root = AppDomain.CurrentDomain.BaseDirectory;
+    internal DesktopWindow(string profile, EventWaitHandle open, EventWaitHandle close) {
+        this.profile = profile;
+        this.open = open;
+        this.close = close;
         Directory.CreateDirectory(Path.Combine(profile, "log"));
         logPath = Path.Combine(profile, "log", "avvio.log");
         File.WriteAllText(logPath, DateTime.Now.ToString("s") + Environment.NewLine);
-        tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        tray.Text = "Mantis 2.0 – avvio in corso";
-        tray.ContextMenuStrip = new ContextMenuStrip();
-        tray.ContextMenuStrip.Items.Add("Apri Mantis", null, (s,e) => Open());
-        tray.ContextMenuStrip.Items.Add("Esci", null, (s,e) => Stop());
-        tray.DoubleClick += (s,e) => Open();
+
+        Text = "Mantis 2.0";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Width = 1180;
+        Height = 760;
+        StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new Size(800, 600);
+        Controls.Add(webView);
+        webView.Dock = DockStyle.Fill;
+
+        string root = AppDomain.CurrentDomain.BaseDirectory;
         server.StartInfo = new ProcessStartInfo(Path.Combine(root, "node.exe"), "start.mjs") {
-            WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+            WorkingDirectory = root,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
         };
-        server.OutputDataReceived += (s,e) => Output(e.Data);
-        server.ErrorDataReceived += (s,e) => Output(e.Data);
+        server.OutputDataReceived += (s, e) => Output(e.Data);
+        server.ErrorDataReceived += (s, e) => Output(e.Data);
         server.Start();
         server.BeginOutputReadLine();
         server.BeginErrorReadLine();
-        tray.Visible = true;
+
+        Load += async (s, e) => await InitializeWebView();
+        FormClosing += DesktopWindow_FormClosing;
         timer.Interval = 200;
-        timer.Tick += (s,e) => {
-            if (server.HasExited) {
-                timer.Stop();
-                Output("Server terminato. Chiusura di Mantis.");
-                if (!closing)
-                    MessageBox.Show((failure ?? "Il server locale si è arrestato.") + "\n\nLog: " + logPath,
-                        "Mantis 2.0", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                ExitThread();
-                return;
-            }
-            if (close.WaitOne(0)) Stop();
-            if (closing && url != null && DateTime.UtcNow - stopRequested > TimeSpan.FromSeconds(15) && !server.HasExited) {
-                Output("Arresto del server dopo il timeout di chiusura.");
-                server.Kill();
-            }
-            bool reopen = open.WaitOne(0);
-            if (!closing && url != null && (!opened || reopen)) {
-                opened = true;
-                tray.Text = "Mantis 2.0";
-                Open();
-            }
-        };
+        timer.Tick += TimerTick;
         timer.Start();
+    }
+
+    async Task InitializeWebView() {
+        try {
+            string userData = Path.Combine(profile, "webview2");
+            Directory.CreateDirectory(userData);
+            var environment = await CoreWebView2Environment.CreateAsync(null, userData, null);
+            await webView.EnsureCoreWebView2Async(environment);
+            webView.CoreWebView2.NewWindowRequested += (s, e) => e.Handled = true;
+            webView.CoreWebView2.NavigationStarting += NavigationStarting;
+        } catch (Exception error) {
+            Output("MANTIS_ERROR " + error.Message);
+            failure = error.Message;
+            ShowFailure("WebView2 non disponibile: " + error.Message);
+        }
+    }
+
+    void NavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e) {
+        Uri destination;
+        if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out destination) ||
+            !String.Equals(destination.Scheme, "http", StringComparison.OrdinalIgnoreCase) ||
+            !String.Equals(destination.Host, "127.0.0.1", StringComparison.OrdinalIgnoreCase)) {
+            e.Cancel = true;
+        }
     }
 
     void Output(string line) {
@@ -102,76 +123,82 @@ internal sealed class Tray : ApplicationContext {
         if (line.StartsWith(prefix, StringComparison.Ordinal)) {
             Uri value;
             if (Uri.TryCreate(line.Substring(prefix.Length), UriKind.Absolute, out value) &&
-                value.Scheme == "http" && value.Host == "127.0.0.1") url = value.AbsoluteUri;
-        }
-        if (line.StartsWith("MANTIS_ERROR ", StringComparison.Ordinal)) failure = line.Substring(13);
-    }
-
-    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
-    static extern int AssocQueryString(uint flags, uint kind, string association, string verb,
-                                       StringBuilder result, ref uint length);
-
-    static bool DefaultIsInternetExplorer() {
-        const string choice = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice";
-        string id = Registry.GetValue(choice, "ProgId", "") as string;
-        if (!String.IsNullOrEmpty(id) && id.StartsWith("IE.HTTP", StringComparison.OrdinalIgnoreCase)) return true;
-        var result = new StringBuilder(1024);
-        uint length = (uint)result.Capacity;
-        // ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE: resolve the user's HTTP handler.
-        if (AssocQueryString(0x1000, 2, "http", "open", result, ref length) == 0)
-            return String.Equals(Path.GetFileName(result.ToString()), "iexplore.exe", StringComparison.OrdinalIgnoreCase);
-        string legacy = Registry.GetValue(@"HKEY_CLASSES_ROOT\http\shell\open\command", "", "") as string;
-        return legacy != null && legacy.IndexOf("iexplore.exe", StringComparison.OrdinalIgnoreCase) >= 0;
-    }
-
-    static string InstalledEdge() {
-        foreach (var folder in new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles,
-                                       Environment.SpecialFolder.LocalApplicationData }) {
-            string exe = Path.Combine(Environment.GetFolderPath(folder), "Microsoft", "Edge", "Application", "msedge.exe");
-            if (File.Exists(exe)) return exe;
-        }
-        return null;
-    }
-
-    void Open() {
-        if (closing || url == null) return;
-        string target = url;
-        ThreadPool.QueueUserWorkItem(delegate {
-            try {
-                if (DefaultIsInternetExplorer()) {
-                    string edge = InstalledEdge();
-                    if (edge == null) {
-                        MessageBox.Show("Apri questo indirizzo con Edge, Firefox o Chrome:\n" + target, "Mantis 2.0");
-                        return;
-                    }
-                    Output("Apertura con Microsoft Edge perché HTTP è associato a Internet Explorer.");
-                    Process.Start(new ProcessStartInfo(edge, "--no-first-run " + target) { UseShellExecute = false });
-                } else {
-                    Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
-                }
+                value.Scheme == "http" && value.Host == "127.0.0.1") {
+                url = value.AbsoluteUri;
+                if (IsHandleCreated && webView.InvokeRequired)
+                    BeginInvoke(new Action(NavigateReady));
+                else
+                    NavigateReady();
             }
-            catch { Output("Apri nel browser: " + target); }
-        });
-        tray.ShowBalloonTip(3000, "Mantis 2.0", "Indirizzo locale: " + target, ToolTipIcon.Info);
+        }
+        if (line.StartsWith("MANTIS_ERROR ", StringComparison.Ordinal)) {
+            failure = line.Substring(13);
+            if (IsHandleCreated) BeginInvoke(new Action(() => ShowFailure(failure)));
+        }
     }
+
+    void NavigateReady() {
+        if (!closing && url != null && webView.CoreWebView2 != null)
+            webView.CoreWebView2.Navigate(url);
+    }
+
+    void TimerTick(object sender, EventArgs e) {
+        if (server.HasExited) {
+            timer.Stop();
+            closing = true;
+            Output("Server terminato. Chiusura di Mantis.");
+            if (!closing && failure != null) ShowFailure(failure);
+            if (IsHandleCreated) BeginInvoke(new Action(CloseAfterServerExit));
+            return;
+        }
+
+        if (close.WaitOne(0)) Stop();
+        if (closing && DateTime.UtcNow - stopRequested > TimeSpan.FromSeconds(15) && !server.HasExited)
+            server.Kill();
+
+        if (open.WaitOne(0) && !closing) {
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            BringToFront();
+            Activate();
+        }
+    }
+
+    void DesktopWindow_FormClosing(object sender, FormClosingEventArgs e) {
+        if (!closing) {
+            e.Cancel = true;
+            Stop();
+        }
+    }
+
     void Stop() {
         if (closing) return;
         closing = true;
-        tray.Text = "Mantis 2.0 – chiusura";
         stopRequested = DateTime.UtcNow;
+        Text = "Mantis 2.0 – chiusura";
         Output("Chiusura richiesta dal launcher.");
         try {
             server.StandardInput.WriteLine("exit");
             server.StandardInput.Close();
         } catch (IOException) { /* The server already closed the pipe. */ }
     }
+
+    void CloseAfterServerExit() {
+        timer.Stop();
+        Close();
+    }
+
+    void ShowFailure(string message) {
+        MessageBox.Show(message + "\n\nLog: " + logPath, "Mantis 2.0", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+
     protected override void Dispose(bool disposing) {
         if (disposing && !disposed) {
             disposed = true;
             timer.Dispose();
-            tray.Visible = false;
-            tray.ContextMenuStrip.Dispose();
-            tray.Dispose();
+            webView.Dispose();
+            if (!server.HasExited) {
+                try { server.StandardInput.WriteLine("exit"); } catch (IOException) { }
+            }
             server.Dispose();
         }
         base.Dispose(disposing);

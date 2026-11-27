@@ -22,6 +22,10 @@ WizardStyle=modern
 [Languages]
 Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
 
+[Tasks]
+Name: "desktopicon"; Description: "Crea un'icona sul desktop"
+Name: "startmenuicon"; Description: "Crea un collegamento nel menu Start"; Flags: checkedonce
+
 [InstallDelete]
 ; Clear obsolete files from the previous runtime during an upgrade.
 Type: filesandordirs; Name: "{app}\app"
@@ -31,5 +35,9 @@ Type: filesandordirs; Name: "{app}\prisma"
 [Files]
 Source: "..\build\windows\payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[Run]
+Filename: "{app}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; Description: "Installazione runtime WebView2"; Flags: waituntilterminated
+
 [Icons]
-Name: "{userprograms}\Mantis 2.0"; Filename: "{app}\Mantis.exe"
+Name: "{autodesktop}\Mantis 2.0"; Filename: "{app}\Mantis.exe"; Tasks: desktopicon
+Name: "{userprograms}\Mantis 2.0"; Filename: "{app}\Mantis.exe"; Tasks: startmenuicon
