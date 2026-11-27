@@ -96,7 +96,8 @@ test("Windows payload filter preserves Effect Test modules", () => {
     new URL("./package.mjs", import.meta.url),
     "utf8",
   );
-  const precisePayloadFilter = /(?:^|[\\/])(?:readme(?:\.[^\\/]+)?|changelog(?:\.[^\\/]+)?|tests?|fixtures?)(?:[\\/]|$)/i;
+  const precisePayloadFilter =
+    /(?:^|[\\/])(?:readme(?:\.[^\\/]+)?|changelog(?:\.[^\\/]+)?|tests?|fixtures?)(?:[\\/]|$)/i;
   assert.equal(
     precisePayloadFilter.test("effect/dist/cjs/TestAnnotation.js"),
     false,
@@ -129,8 +130,16 @@ test("Windows package stages WebView2 assemblies and loader beside Mantis.exe", 
     /path\.join\(payload,\s*"WebView2Loader\.dll"\)/,
     "native WebView2 loader must be staged beside Mantis.exe",
   );
-  assert.match(packaging, /["']net462["']/, "SDK assembly path must use lib/net462")
-  assert.doesNotMatch(packaging, /["']net45["']/, "SDK assembly path must not use lib/net45")
+  assert.match(
+    packaging,
+    /["']net462["']/,
+    "SDK assembly path must use lib/net462",
+  );
+  assert.doesNotMatch(
+    packaging,
+    /["']net45["']/,
+    "SDK assembly path must not use lib/net45",
+  );
   assert.doesNotMatch(
     packaging,
     /copy\([\s\S]*path\.join\(payload,\s*"runtimes",\s*"win-x64",\s*"native",\s*"WebView2Loader\.dll"\)/,
@@ -183,6 +192,19 @@ test("Windows package extracts WebView2 with ZipFile, cleans build windows and r
     packaging,
     /\.(?:map|d\.ts)|README|CHANGELOG|test|linux|debian|sqlite|sqlite3|sqlite\b/i,
     "payload gating must reject stale docs, maps, tests and non-SQLite engine names",
+  );
+});
+
+test("Windows installer QA has progress markers and a bounded overall deadline", () => {
+  const qa = readFileSync(
+    new URL("./test-install.ps1", import.meta.url),
+    "utf8",
+  );
+  assert.match(qa, /QA_STEP/, "installer QA must emit progress markers");
+  assert.match(
+    qa,
+    /AddMinutes\(12\)|AddSeconds\(720\)/,
+    "installer QA must have a 12-minute overall deadline",
   );
 });
 

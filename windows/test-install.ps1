@@ -7,6 +7,18 @@ if ((Test-Path $profileDir) -or (Test-Path $app)) { throw 'Serve un profilo di t
 $exe = Join-Path $app 'Mantis.exe'
 $node = Join-Path $app 'node.exe'
 $log = Join-Path $profileDir 'log\avvio.log'
+$script:qaStep = 'inizio'
+$script:qaDeadline = [datetime]::UtcNow.AddMinutes(12)
+function Set-QAStep([string]$Step) {
+    $script:qaStep = $Step
+    Write-Output "QA_STEP $Step"
+}
+function Assert-QADeadline {
+    if ([datetime]::UtcNow -gt $script:qaDeadline) {
+        throw "Collaudo oltre 12 minuti fermo alla fase: $script:qaStep"
+    }
+}
+Set-QAStep 'profilo test pronto'
 $desktopShortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Mantis 2.0.lnk'
 $startMenuShortcut = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\Mantis 2.0.lnk'
 Add-Type @'
@@ -19,6 +31,8 @@ public static class MantisWindow {
 '@
 
 function Install([string]$TasksArgument) {
+    Assert-QADeadline
+    Set-QAStep "installazione $TasksArgument"
     $result = Start-Process $Setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',$TasksArgument -Wait -PassThru
     if ($result.ExitCode -ne 0) { throw "Setup: $($result.ExitCode)" }
 }
@@ -41,11 +55,14 @@ function Get-ServerProcessId([int]$ParentId) {
     return $null
 }
 function Start-Mantis {
+    Assert-QADeadline
+    Set-QAStep 'avvio Mantis'
     if (Test-Path $log) { Remove-Item -LiteralPath $log }
     $script:launcher = Start-Process $exe -PassThru
     $script:serverProcessId = $null
     $end = [datetime]::UtcNow.AddMinutes(2)
     while ([datetime]::UtcNow -lt $end) {
+        Assert-QADeadline
         if (!$script:serverProcessId -and !$launcher.HasExited) {
             $script:serverProcessId = Get-ServerProcessId $launcher.Id
         }
@@ -67,9 +84,12 @@ function Assert-EndpointUnavailable([string]$Url) {
     Test-Node @('-e', "const url=process.argv[1];const timeout=setTimeout(()=>process.exit(2),2000);fetch(url).then(()=>process.exit(1)).catch(()=>process.exit(0)).finally(()=>clearTimeout(timeout));", $Url)
 }
 function Stop-Mantis([string]$Url, [switch]$AllowHandleFallback) {
+    Assert-QADeadline
+    Set-QAStep 'chiusura Mantis'
     $end = [datetime]::UtcNow.AddSeconds(10)
     $handle = [IntPtr]::Zero
     while ([datetime]::UtcNow -lt $end) {
+        Assert-QADeadline
         $launcher.Refresh()
         $handle = $launcher.MainWindowHandle
         if ($handle -ne [IntPtr]::Zero) { break }
@@ -89,6 +109,7 @@ function Stop-Mantis([string]$Url, [switch]$AllowHandleFallback) {
     if ($serverProcessId) {
         $nodeEnd = [datetime]::UtcNow.AddSeconds(30)
         while ([datetime]::UtcNow -lt $nodeEnd) {
+            Assert-QADeadline
             if (!(Get-Process -Id $serverProcessId -ErrorAction SilentlyContinue)) { break }
             Start-Sleep -Milliseconds 200
         }
@@ -109,6 +130,7 @@ Assert-ShortcutState $true $true
 $occupied = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 3000)
 $occupied.Start()
 try {
+    Set-QAStep 'scenario archivio vuoto'
     $url = Start-Mantis
     if ($url -eq 'http://127.0.0.1:3000') { throw 'Gestione porta occupata fallita.' }
     $second = Start-Process $exe -PassThru
@@ -121,11 +143,13 @@ try {
     $testPort.Start()
     $port = $testPort.LocalEndpoint.Port
     $testPort.Stop()
+    Set-QAStep 'scenario configurazione classifica'
     @{ RATING_SERVICE_URL="http://127.0.0.1:$port"; RATING_TOKEN='fixture' } | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $profileDir 'classifica.json')
     $url = Start-Mantis
     Test-Node @((Join-Path $PSScriptRoot 'test-tournament.mjs'), $url, 'create', "$port")
     $shutdown = Stop-Mantis $url
     if (!$shutdown.UsedWindowHandle) { throw 'La chiusura torneo non ha verificato WM_CLOSE tramite MainWindowHandle.' }
+    Set-QAStep 'scenario persistenza reinstallazione'
     Install '/TASKS=desktopicon,startmenuicon'
     Assert-ShortcutState $true $true
     $url = Start-Mantis
@@ -134,10 +158,12 @@ try {
     if (!$shutdown.UsedWindowHandle) { throw 'La chiusura persistenza non ha verificato WM_CLOSE tramite MainWindowHandle.' }
     Uninstall
     if (!(Test-Path (Join-Path $profileDir 'data\mantis.db'))) { throw 'Dati persi dopo la disinstallazione.' }
+    Set-QAStep 'scenario solo desktop'
     Install '/TASKS=desktopicon'
     Assert-ShortcutState $true $false
     Uninstall
     if (!(Test-Path (Join-Path $profileDir 'data\mantis.db'))) { throw 'Dati persi dopo la verifica desktop-only.' }
+    Set-QAStep 'scenario solo menu Start'
     Install '/TASKS=startmenuicon'
     Assert-ShortcutState $false $true
     Uninstall
