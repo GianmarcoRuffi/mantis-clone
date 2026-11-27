@@ -166,33 +166,23 @@ test("Windows installer QA covers shortcut selection and shutdown behavior", () 
   );
   assert.match(
     qa,
-    /WM_CLOSE|0x0010/,
-    "QA must close the desktop window through the window close message",
+    /while \(\[datetime\]::UtcNow -lt \$end\) \{\s+\$launcher\.Refresh\(\)\s+\$handle = \$launcher\.MainWindowHandle\s+if \(\$handle -ne \[IntPtr\]::Zero\) \{ break \}\s+Start-Sleep -Milliseconds 100\s+\}\s+\$usedWindowHandle = \$handle -ne \[IntPtr\]::Zero\s+if \(\$handle -ne \[IntPtr\]::Zero\) \{\s+\[MantisWindow\]::SendMessage\(\$handle, 0x0010, \[IntPtr\]::Zero, \[IntPtr\]::Zero\)\s+\} else \{\s+if \(!\$AllowHandleFallback\) \{ throw 'MainWindowHandle non disponibile per la chiusura WM_CLOSE\.' \}\s+Start-Process \$exe -ArgumentList '--exit' -Wait\s+\}\s+if \(!\$launcher\.WaitForExit\(30000\)\) \{/,
+    "QA must close the desktop window through the MainWindowHandle / WM_CLOSE / WaitForExit block",
   );
   assert.match(
     qa,
-    /MainWindowHandle/,
-    "QA must wait for the launcher MainWindowHandle before using WM_CLOSE",
+    /if \(\$serverProcessId\) \{\s+\$nodeEnd = \[datetime\]::UtcNow\.AddSeconds\(30\)\s+while \(\[datetime\]::UtcNow -lt \$nodeEnd\) \{\s+if \(!\(Get-Process -Id \$serverProcessId -ErrorAction SilentlyContinue\)\) \{ break \}\s+Start-Sleep -Milliseconds 200\s+\}\s+if \(Get-Process -Id \$serverProcessId -ErrorAction SilentlyContinue\) \{\s+throw 'node\.exe non si è chiuso\.'\s+\}\s+\}/,
+    "QA must wait for the embedded node.exe process to terminate",
   );
   assert.match(
     qa,
-    /--exit/,
-    "QA must retain --exit as a fallback when the window handle is unavailable",
+    /function Assert-EndpointUnavailable\(\[string\]\$Url\) \{\s+Test-Node @\('-e', "const url=process\.argv\[1\];const timeout=setTimeout\(\(\)=>process\.exit\(2\),2000\);fetch\(url\)\.then\(\(\)=>process\.exit\(1\)\)\.catch\(\(\)=>process\.exit\(0\)\)\.finally\(\(\)=>clearTimeout\(timeout\)\);", \$Url\)\s+\}/,
+    "QA must verify the loopback endpoint is unavailable using the fetch-based shutdown probe",
   );
   assert.match(
     qa,
-    /launcher\.HasExited|launcher\.WaitForExit/,
-    "QA must verify the launcher process exits during shutdown",
-  );
-  assert.match(
-    qa,
-    /node(?:\.exe)?/i,
-    "QA must verify the embedded node.exe process lifecycle",
-  );
-  assert.match(
-    qa,
-    /127\.0\.0\.1|Loopback/,
-    "QA must verify the loopback endpoint becomes unavailable after shutdown",
+    /Assert-EndpointUnavailable \$Url/,
+    "QA must call the loopback endpoint unavailable check after shutdown",
   );
 });
 
