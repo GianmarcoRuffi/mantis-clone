@@ -243,8 +243,8 @@ test("Windows distribution workflow runs desktop QA after package and promotes t
   );
   assert.match(
     workflow,
-    /desktop:\n[\s\S]*?if:\s*\$\{\{\s*always\(\)\s*&&\s*\(\s*inputs\.installer_run\s*\|\|\s*needs\.package\.result\s*==\s*'success'\s*\)\s*\}\}/,
-    "desktop QA must use always() so explicit installer reruns still run when package is skipped",
+    /desktop:\n[\s\S]*?if:\s*\$\{\{\s*always\(\)\s*&&\s*!cancelled\(\)\s*&&\s*\(\s*inputs\.installer_run\s*\|\|\s*needs\.package\.result\s*==\s*'success'\s*\)\s*\}\}/,
+    "desktop QA must preserve the cancellation guard while still allowing explicit installer reruns",
   );
   assert.match(
     workflow,
