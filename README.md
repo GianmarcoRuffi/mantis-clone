@@ -37,16 +37,33 @@ except BaseException:
 BACKUP
 ```
 
-### Collegare la classifica pubblica
+### Distribuzione Windows Desktop
 
-Per abilitare l’invio esplicito al circuito, crea il file `%LOCALAPPDATA%\Mantis 2.0\classifica.json` e riavvia Mantis. Usa la credenziale privata dell’organizzatore ricevuta dall’amministratore. I dati e i PDF del torneo sono disponibili anche senza questo file.
+L'applicazione desktop Windows Mantis 2.0 utilizza una finestra nativa WinForms con il controllo WebView2 per visualizzare l'interfaccia utente, senza dipendere da browser esterni o icone nella system tray.
 
-```json
-{
-  "RATING_SERVICE_URL": "https://mantis-classifica.mantis-circuito.workers.dev",
-  "RATING_TOKEN": "inserire-il-token-personale"
-}
-```
+Il server Next.js locale è avviato come processo nascosto e resta attivo solo finché la finestra nativa è aperta. La chiusura della finestra tramite la X provoca l'arresto ordinato del server, garantendo nessun processo residuo.
+
+L'installer fornisce due task indipendenti per la creazione delle scorciatoie:
+
+- Collegamento nel menu Start (selezionato di default)
+- Collegamento sul desktop (opzionale)
+
+Il runtime Evergreen di WebView2 è installato silenziosamente se non già presente, senza richiedere alcun browser predefinito.
+
+Prima del rilascio dell'installer, il pacchetto binario deve superare un controllo di integrità e funzionalità eseguito su macchine virtuali Windows 10 e 11 con risultati documentati.
+
+I campi di rilascio documentati includono:
+
+- SHA-256 del pacchetto
+- Dimensione del file
+- Sistema operativo e build di test in VM
+- Presenza e nome delle scorciatoie desktop e start
+- Comportamento di chiusura X e shutdown server
+- Risultato del test in VM
+
+Queste informazioni garantiscono la qualità e l'affidabilità del rilascio, supportando la tracciabilità e audit.
+
+Ulteriori dettagli e istruzioni d'uso si trovano nei file della documentazione settoriale, in particolare in `docs/agenti/windows.md`.
 
 Per rigenerare l’installer e ripetere il collaudo vedi la [scheda Windows](docs/agenti/windows.md).
 
