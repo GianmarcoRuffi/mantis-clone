@@ -91,6 +91,24 @@ test("Windows database preparation exposes the underlying migration error", () =
   );
 });
 
+test("Windows payload filter preserves Effect Test modules", () => {
+  const packaging = readFileSync(
+    new URL("./package.mjs", import.meta.url),
+    "utf8",
+  );
+  const precisePayloadFilter = /(?:^|[\\/])(?:readme(?:\.[^\\/]+)?|changelog(?:\.[^\\/]+)?|tests?|fixtures?)(?:[\\/]|$)/i;
+  assert.equal(
+    precisePayloadFilter.test("effect/dist/cjs/TestAnnotation.js"),
+    false,
+    "Effect TestAnnotation.js must not match the precise payload filter",
+  );
+  assert.doesNotMatch(
+    packaging,
+    /\(\?:\^\|\[\\\\\/\]\)\(\?:readme\|changelog\|test\)/,
+    "packaging must not reuse the broad readme/changelog/test basename filter",
+  );
+});
+
 test("Windows package stages WebView2 assemblies and loader beside Mantis.exe", () => {
   const packaging = readFileSync(
     new URL("./package.mjs", import.meta.url),

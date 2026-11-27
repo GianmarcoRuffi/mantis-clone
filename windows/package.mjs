@@ -57,7 +57,7 @@ function copy(from, to) {
         throw new Error("File privato nella distribuzione: " + basename);
       }
       if (
-        /(?:^|[\\/])(?:readme|changelog|test)[^\\/]*$/i.test(lowerPath) ||
+        /(?:^|[\\/])(?:readme(?:\.[^\\/]+)?|changelog(?:\.[^\\/]+)?|tests?|fixtures?)(?:[\\/]|$)/i.test(lowerPath) ||
         /\.(?:map|d\.ts)$/i.test(basename) ||
         (/(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
           lowerPath,
@@ -86,7 +86,7 @@ function assertPayloadClean(rootDir) {
     const basename = entry.name;
     if (
       /\.(?:map|d\.ts)$/i.test(basename) ||
-      /(?:^|[\\/])(?:readme|changelog|test)[^\\/]*$/i.test(lowerPath) ||
+      /(?:^|[\\/])(?:readme(?:\.[^\\/]+)?|changelog(?:\.[^\\/]+)?|tests?|fixtures?)(?:[\\/]|$)/i.test(lowerPath) ||
       (/(?:linux|debian)/i.test(lowerPath) &&
         /(?:query-engine|libquery_engine|schema-engine|introspection-engine)/i.test(
           lowerPath,
