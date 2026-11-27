@@ -54,7 +54,7 @@ export async function prepareDatabase({ database, schema, cli, backups }) {
     if (target !== database) new DatabaseSync(target).close()
     execFileSync(process.execPath, [cli, 'migrate', 'deploy', '--schema', schema], {
       env: { ...process.env, DATABASE_URL: 'file:' + target.replaceAll('\\', '/'), CHECKPOINT_DISABLE: '1', PRISMA_HIDE_UPDATE_MESSAGE: '1' },
-      stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', windowsHide: true,
     })
     const migrated = new DatabaseSync(target, { readOnly: true })
     try {
@@ -63,8 +63,10 @@ export async function prepareDatabase({ database, schema, cli, backups }) {
     } finally { migrated.close() }
     if (target !== database) renameSync(target, database)
   } catch (cause) {
+    const output = [cause?.stdout, cause?.stderr].filter(Boolean).join('\n').trim()
     const detail = cause instanceof Error && cause.message ? ': ' + cause.message : ''
-    throw new Error('Preparazione del database fallita.' + detail + (saved ? ' Backup verificato: ' + saved : ''), { cause })
+    const captured = output ? '\n' + output : ''
+    throw new Error('Preparazione del database fallita.' + detail + captured + (saved ? ' Backup verificato: ' + saved : ''), { cause })
   } finally {
     if (target !== database) rmSync(target, { force: true })
   }

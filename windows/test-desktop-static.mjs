@@ -84,6 +84,11 @@ test("Windows database preparation exposes the underlying migration error", () =
     /cause\.message/,
     "database wrapper must include the underlying module error",
   );
+  assert.match(
+    database,
+    /encoding:\s*["']utf8["']/,
+    "database wrapper must capture migration stdout/stderr",
+  );
 });
 
 test("Windows package stages WebView2 assemblies and loader beside Mantis.exe", () => {
