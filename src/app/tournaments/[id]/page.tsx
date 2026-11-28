@@ -34,6 +34,7 @@ import { manualPairingFingerprint } from '@/lib/manual-pairing'
 import { INVALID_UDE_ID_MESSAGE, OFFICIAL_UDE_ID_PATTERN, OPTIONAL_UDE_ID_HINT } from '@/lib/ude-id'
 import { PlayerProfileFields } from '@/components/player-profile-fields'
 import { TournamentMetadataFields } from '@/components/tournament-metadata-fields'
+import { TournamentTimerLauncher } from '@/components/tournament-timer-launcher'
 
 function tournamentStatusMessage(status?: string) {
   switch (status) {
@@ -409,6 +410,7 @@ export default async function TournamentDetailPage({
         <div role="group" aria-label="Azioni torneo e PDF" className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto">
           {selectedRoundMatches.length > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=pairings&round=${selectedRound}`}>Scarica abbinamenti PDF</a>}
           {displayStandingsRound > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=standings&round=${selectedRound}`}>Scarica classifica PDF</a>}
+          <TournamentTimerLauncher tournamentId={t.id} />
           {canPublish && (
             <ConfirmSubmitButton
               type="submit"
@@ -492,9 +494,15 @@ export default async function TournamentDetailPage({
       )}
       {playersTab ? (
         <div className="space-y-3">
-          <h2 className="border-b pb-2 text-lg font-bold">
-            Iscritti ({t.enrollments.length})
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
+            <h2 className="text-lg font-bold">Iscritti ({t.enrollments.length})</h2>
+            <a
+              className="rounded border bg-white px-3 py-1.5 text-sm hover:bg-slate-50"
+              href={`/tournaments/${t.id}/pdf?type=roster`}
+            >
+              Stampa elenco iscritti PDF
+            </a>
+          </div>
           <div className="grid items-start gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
           <div className="min-w-0 space-y-3">
           <p>Turni previsti: {!elimination && t.currentRound === 0 && t.roundCountMode === 'AUTO' ? automaticRounds(t.enrollments.filter(e => !e.dropped).length) : plannedRounds} ({elimination || t.roundCountMode === 'AUTO' ? 'automatici' : 'personalizzati'})</p>

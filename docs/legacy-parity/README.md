@@ -28,18 +28,21 @@ Questo dossier raccoglie schermate, flussi e copertura per la replica delle oper
 | Funzione legacy | Stato nel 2.0 | Punti di ingresso / gap |
 |---|---|---|
 | Anagrafica essenziale e ID UDE | Presente | `src/app/players/`, `src/lib/actions.ts`; appena estesa con dati locali nel form e nello schema. |
-| Ricerca/iscrizione torneo e creazione rapida | Parziale | Dettaglio torneo e `PlayerPicker`; mancano ricerca globale per CAP, stampa roster e assegnazione posti/tavoli. |
-| Impostazione torneo | Parziale | `src/app/tournaments/new/` e i dati evento nel dettaglio; località, organizzatore e arbitri sono salvabili. Mancano dati/abilitazione UDE ufficiali e parte delle opzioni avanzate. |
+| Ricerca/iscrizione torneo e creazione rapida | Presente con differenze | Dettaglio torneo e `PlayerPicker`; stampa roster PDF aggiunta. La ricerca globale per CAP non è richiesta. |
+| Impostazione torneo | Parziale | `src/app/tournaments/new/` e i dati evento nel dettaglio; località, organizzatore e arbitri sono salvabili. Le opzioni avanzate sono state verificate ma non sono richieste; i dati UDE ufficiali sono esclusi. |
 | Turni, risultati, ripristino e classifica | Presente con differenze UI | `src/components/tournament-workspace.tsx`, `src/lib/actions.ts`, `src/lib/standings.ts`; non copiare la palette desktop. |
 | Modifica manuale e riparazione abbinamenti | Presente | `src/lib/manual-pairing.ts`, `src/lib/swiss-pairing.ts`; confrontare stati e vincoli nei riferimenti. |
-| Playoff / eliminazione | Parziale | Top 8 e singola eliminazione presenti; regole legacy di esclusione Top X e gestione draft non equivalgono a questi flussi. |
+| Playoff / eliminazione | Parziale | Top 8 e singola eliminazione presenti; il dossier non specifica abbastanza la regola legacy Top X per replicarla. Il draft è un flusso distinto di pod, spostamenti e stampa. |
 | Archivio / riapertura / checkpoint | Presente | Lista tornei, chiusura/riapertura e snapshot esistenti. |
 | Storico incontri stampabile | Parziale | La cronologia esiste nei dati e nella vista torneo, ma manca la ricerca dedicata per giocatore e la stampa separata. |
 | Profilo esteso giocatore e metadati evento | Implementato in questo ramo | Profilo personale locale e metadati torneo; `src/lib/publish-rating.ts` mantiene una proiezione remota esplicita, senza dati personali o metadati evento. |
-| Timer e avvisi configurabili | Mancante | Nessun modello o schermata timer nel 2.0. |
-| Libreria documenti e stampa | Mancante | I PDF esistenti sono per abbinamenti/classifiche, non il catalogo di documenti del legacy. |
-| Tavoli draft / pod / penalità | Mancante | Nessun modello o flusso dedicato; penalità richiede arbitro del torneo. |
-| Assegnazione/casualità tavoli, export/import HTML/XML/file | Mancante | Non confondere la pubblicazione della classifica generale con export locale dei turni. |
+| Timer | Presente nella forma richiesta | Durata in minuti, pagina dedicata con countdown grande e avviso sonoro allo zero; gli avvisi intermedi configurabili del legacy non sono inclusi. |
+| Libreria documenti e stampa | Non prioritaria | Il legacy mostra un catalogo di istruzioni/documenti statici con anteprima; i PDF del gestionale coprono roster, abbinamenti e classifiche. Non è emersa una necessità operativa per replicare il catalogo. |
+| Tavoli draft / pod | Mancante | Nessun modello o flusso dedicato; le penalità non sono richieste. |
+| Assegnazione/casualità tavoli | Parziale | Gli abbinamenti assegnano tavoli numerati in sequenza e il workspace permette di selezionare un tavolo; mancano rinumerazione, tavolo iniziale personalizzato e sorteggio del tavolo. |
+| Export/import locale | Parziale | PDF disponibili per roster, abbinamenti, classifiche e playoff; import/export XML o file per trasferire e ricostruire un torneo non è presente. |
+
+Le opzioni avanzate visibili nel legacy sono fasce d'età, struttura a squadre, Hobby League, abbinamenti solo fra fazioni nemiche, sola partecipazione e obiettivi. Non sono necessarie per il flusso selezionato al momento. Il dossier non documenta i dettagli decisionali della regola Top X: prima di implementarla serve un riferimento verificabile. Il draft invece è chiaramente la gestione dei pod: crearli o ripristinarli, spostare un giocatore, stampare assegnazioni/moduli e salvare la disposizione.
 
 ## Flusso di design suggerito
 

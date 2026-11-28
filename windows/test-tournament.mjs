@@ -41,8 +41,51 @@ try {
       await page.locator('[name=firstName]').fill(first)
       await page.locator('[name=lastName]').fill('Prova')
       await page.locator('form').filter({ has: page.locator('[name=firstName]') }).locator('button').click()
-      await page.getByText('Prova ' + first, { exact: false }).first().waitFor()
+      await page.getByRole('listitem').filter({ hasText: 'Prova ' + first }).waitFor()
     }
+    assert.equal(await page.getByRole('link', { name: 'Stampa elenco iscritti PDF' }).count(), 1)
+    const rosterPdf = await page.request.get(tournament + '/pdf?type=roster')
+    assert.equal(rosterPdf.status(), 200)
+    assert.equal((await rosterPdf.body()).subarray(0, 5).toString(), '%PDF-')
+    await page.locator('[aria-label="Durata timer minuti"]').fill('1')
+    await page.getByRole('button', { name: 'Play timer' }).click()
+    await page.waitForURL(/\/timer\?/)
+    assert.equal(await page.getByLabel('Tempo rimanente').textContent(), '01:00')
+    assert.equal(await page.getByRole('link', { name: 'Torna al torneo' }).count(), 1)
+    await page.getByRole('link', { name: 'Torna al torneo' }).click()
+    await page.waitForURL(tournament)
+    await page.addInitScript(() => {
+      window.__timerBeepCount = 0
+      class FakeOscillator {
+        frequency = { value: 0, setValueAtTime() {} }
+        onended = null
+        connect() {}
+        start() { window.__timerBeepCount += 1 }
+        stop() { this.onended?.() }
+      }
+      class FakeGain {
+        gain = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }
+        connect() {}
+      }
+      class FakeAudioContext {
+        currentTime = 0
+        destination = {}
+        state = 'running'
+        createOscillator() { return new FakeOscillator() }
+        createGain() { return new FakeGain() }
+        resume() { return Promise.resolve() }
+        close() { return Promise.resolve() }
+      }
+      Object.defineProperty(window, 'AudioContext', { configurable: true, value: FakeAudioContext })
+    })
+    const timerId = new URL(tournament).pathname.split('/').at(-1)
+    const endsAt = Date.now() + 5000
+    const invalidTimer = await page.request.get(`${url}/timer?tournamentId=${timerId}&tournamentId=${timerId}&endsAt=${endsAt}`)
+    assert.equal(invalidTimer.status(), 404)
+    await page.goto(`${url}/timer?tournamentId=${timerId}&endsAt=${endsAt}`)
+    await page.getByText('Tempo scaduto').waitFor()
+    await page.waitForFunction(() => window.__timerBeepCount === 1)
+    assert.equal(await page.evaluate(() => window.__timerBeepCount), 1)
     await page.goto(tournament)
     await page.getByRole('button', { name: 'Abbina round 1' }).click()
     await page.getByRole('button', { name: /^Seleziona tavolo 1/ }).first().click()
@@ -64,7 +107,7 @@ try {
     assert.deepEqual(requests[0], requests[1])
     assert.equal(requests[0].auth, 'Bearer fixture')
     assert.equal(requests[0].path, '/tournaments')
-    console.log('OK iscrizioni, Swiss, risultato, PDF, invio esplicito e retry')
+    console.log('OK iscrizioni, roster PDF, timer, Swiss, risultato, PDF, invio esplicito e retry')
   }
 } finally {
   await browser.close()

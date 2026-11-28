@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/db'
 import { calculateStandings } from '@/lib/standings'
 import { createTournamentPdf, type TournamentPdf } from '@/lib/tournament-pdf'
+import { createTournamentRosterPdfData } from '@/lib/tournament-roster-pdf'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -17,11 +18,25 @@ export async function GET(request: NextRequest, { params: paramsPromise }: { par
   const params = await paramsPromise
   await requireStaff()
   const kind = request.nextUrl.searchParams.get('type')
-  if (kind !== 'pairings' && kind !== 'standings' && kind !== 'playoff') return new Response('Tipo PDF non valido.', { status: 400 })
+  if (kind !== 'pairings' && kind !== 'standings' && kind !== 'playoff' && kind !== 'roster') return new Response('Tipo PDF non valido.', { status: 400 })
   const tournament = await prisma.tournament.findUnique({ where: { id: params.id }, include: { enrollments: { include: { player: true } }, matches: true } })
   if (!tournament) return new Response('Torneo non trovato.', { status: 404 })
   const players = new Map(tournament.enrollments.map(e => [e.playerId, e]))
   const name = (id: string | null) => { const p = id ? players.get(id)?.player : undefined; return p ? `${p.lastName} ${p.firstName}` : '-' }
+  if (kind === 'roster') {
+    const data = createTournamentRosterPdfData(
+      tournament.name,
+      tournament.enrollments.map(enrollment => ({
+        firstName: enrollment.player.firstName,
+        lastName: enrollment.player.lastName,
+        udeId: enrollment.player.udeId,
+        dropped: enrollment.dropped,
+        droppedRound: enrollment.droppedRound,
+      })),
+    )
+    const pdf = await createTournamentPdf(data)
+    return new Response(new Uint8Array(pdf), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="elenco-iscritti.pdf"', 'Cache-Control': 'no-store' } })
+  }
   if (kind === 'playoff') {
     const stage = Number(request.nextUrl.searchParams.get('stage'))
     if (![1,2,3].includes(stage)) return new Response('Fase non valida.', { status: 400 })
