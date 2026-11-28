@@ -4,14 +4,16 @@ Mantis 2.0 è l’applicazione web locale, basata su Next.js e SQLite, con Prism
 
 ## Mantis su Windows
 
-Su Windows 10 (versione 2004 o successiva) e Windows 11 a 64 bit (Intel/AMD), apri **Mantis-2.0-Setup-x64.exe** e avvia **Mantis 2.0** dal menu Start o dal desktop. Nella pagina delle attività di installazione puoi scegliere separatamente le due icone. Il collegamento nel menu Start è selezionato per default; l’icona sul desktop no. Il gestore si apre in una finestra desktop dedicata senza terminale o browser esterno. Il server Next resta locale e nascosto finché la finestra è aperta.
+Su Windows 10 (versione 2004 o successiva) e Windows 11 a 64 bit (Intel/AMD), apri **Mantis-2.0-Setup-x64.exe** e conferma la richiesta di privilegi di amministratore. Mantis viene installato per tutti gli utenti, con **Program Files** come destinazione predefinita; nella pagina della cartella puoi scegliere un percorso diverso. L’installer mostra lo stato di avanzamento durante l’installazione di WebView2 e la finalizzazione.
+
+Nella pagina delle attività puoi scegliere separatamente le scorciatoie, create nelle posizioni comuni del Desktop e del menu Start. Il collegamento nel menu Start è selezionato per default; l’icona sul desktop no. Avvia **Mantis 2.0** da una delle scorciatoie selezionate: il gestore si apre in una finestra desktop dedicata senza terminale o browser esterno. Il server Next resta locale e nascosto finché la finestra è aperta.
 Il pulsante **Classifica generale** apre una finestra separata dentro Mantis. La finestra della classifica resta limitata all’origine HTTPS configurata o pubblica; ogni nuovo popup e navigazione esterna non consentita vengono bloccati, senza aprire il browser di sistema.
 
 Il primo avvio crea un archivio vuoto. Puoi riaprire la finestra tramite la scorciatoia selezionata nell’installer. Chiudi Mantis usando la X della finestra: il launcher arresta anche il server locale e non lascia processi in esecuzione. Per aggiornare, chiudi Mantis e apri il nuovo setup con lo stesso account Windows.
 
 ### Trasferire e ripristinare un torneo
 
-Il database è `%LOCALAPPDATA%\Mantis 2.0\data\mantis.db`. Puoi aprire la cartella incollando il percorso della directory nella barra di Esplora file. Aggiornamento e disinstallazione conservano l’archivio. Prima di applicare migrazioni a un archivio esistente, Mantis crea una copia SQLite verificata in `%LOCALAPPDATA%\Mantis 2.0\backup`. Il log dell’ultimo avvio è in `%LOCALAPPDATA%\Mantis 2.0\log\avvio.log`.
+Il database e i dati WebView2 restano nel profilo del singolo utente, sotto `%LOCALAPPDATA%\Mantis 2.0`, indipendentemente dalla cartella scelta per il programma. Il database è `%LOCALAPPDATA%\Mantis 2.0\data\mantis.db`. Puoi aprire la cartella incollando il percorso della directory nella barra di Esplora file. Aggiornamento e disinstallazione conservano l’archivio. Prima di applicare migrazioni a un archivio esistente, Mantis crea una copia SQLite verificata in `%LOCALAPPDATA%\Mantis 2.0\backup`. Il log dell’ultimo avvio è in `%LOCALAPPDATA%\Mantis 2.0\log\avvio.log`.
 
 1. Sul PC sorgente crea una copia SQLite coerente. In Windows esci da Mantis. Puoi copiare l’intera cartella `data` a programma chiuso, includendo eventuali file SQLite affiancati. Su Ubuntu il comando seguente crea un singolo file trasferibile da un database Mantis 2.0 esistente. Eseguilo da `mantis-clone` e adatta il percorso sorgente al database effettivamente usato.
 2. Sul PC di destinazione installa Mantis e, se è aperto, scegli **Esci**. Apri `%LOCALAPPDATA%\Mantis 2.0`. Se esiste già una cartella `data`, rinominala per conservare l’archivio precedente. Copia qui la cartella `data` trasferita, oppure crea `data` e copiaci il singolo backup col nome `mantis.db`.

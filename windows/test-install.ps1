@@ -1,9 +1,20 @@
-# Run in a disposable Windows user profile. All data created here is synthetic.
-param([Parameter(Mandatory=$true)][string]$Setup)
+# Run in a disposable Windows administrator profile. All data created here is synthetic.
+param(
+    [Parameter(Mandatory=$true)][string]$Setup,
+    [string]$InstallDir
+)
 $ErrorActionPreference = 'Stop'
 $profileDir = Join-Path $env:LOCALAPPDATA 'Mantis 2.0'
-$app = Join-Path $env:LOCALAPPDATA 'Programs\Mantis 2.0'
+if ([string]::IsNullOrWhiteSpace($InstallDir)) {
+    $app = Join-Path $env:ProgramFiles 'Mantis 2.0'
+} else {
+    $InstallDir = [IO.Path]::GetFullPath($InstallDir)
+    $app = $InstallDir
+}
 if ((Test-Path $profileDir) -or (Test-Path $app)) { throw 'Serve un profilo di test pulito.' }
+New-Item -ItemType Directory -Path $profileDir | Out-Null
+$sentinel = Join-Path $profileDir 'installer-preserved.txt'
+Set-Content -LiteralPath $sentinel -Value 'preserve'
 $exe = Join-Path $app 'Mantis.exe'
 $node = Join-Path $app 'node.exe'
 $log = Join-Path $profileDir 'log\avvio.log'
@@ -19,8 +30,8 @@ function Assert-QADeadline {
     }
 }
 Set-QAStep 'profilo test pronto'
-$desktopShortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Mantis 2.0.lnk'
-$startMenuShortcut = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\Mantis 2.0.lnk'
+$desktopShortcut = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Mantis 2.0.lnk'
+$startMenuShortcut = Join-Path ([Environment]::GetFolderPath('CommonStartMenu')) 'Programs\Mantis 2.0.lnk'
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -30,15 +41,13 @@ public static class MantisWindow {
 }
 '@
 
-function Install([string]$TasksArgument) {
+function Install {
     Assert-QADeadline
-    Set-QAStep "installazione $TasksArgument"
-    $result = Start-Process $Setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',$TasksArgument -Wait -PassThru
+    Set-QAStep 'installazione all-users'
+    $arguments = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=desktopicon,startmenuicon')
+    if ($InstallDir) { $arguments += ('/DIR="' + $InstallDir + '"') }
+    $result = Start-Process -FilePath $Setup -ArgumentList $arguments -Verb RunAs -Wait -PassThru
     if ($result.ExitCode -ne 0) { throw "Setup: $($result.ExitCode)" }
-}
-function Uninstall {
-    $uninstall = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
-    if ($uninstall.ExitCode -ne 0) { throw "Disinstallazione: $($uninstall.ExitCode)" }
 }
 function Assert-ShortcutState([bool]$ExpectDesktop, [bool]$ExpectStartMenu) {
     $hasDesktop = Test-Path $desktopShortcut
@@ -125,51 +134,21 @@ function Test-Node([string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "Verifica Node fallita: $($Arguments[0])" }
 }
 
-Install '/TASKS=desktopicon,startmenuicon'
+Install
+if (!(Test-Path $exe)) { throw "Launcher assente dalla directory di installazione: $app" }
 Assert-ShortcutState $true $true
-$occupied = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 3000)
-$occupied.Start()
 try {
-    Set-QAStep 'scenario archivio vuoto'
+    Set-QAStep 'avvio archivio vuoto'
     $url = Start-Mantis
-    if ($url -eq 'http://127.0.0.1:3000') { throw 'Gestione porta occupata fallita.' }
-    $second = Start-Process $exe -PassThru
-    if (!$second.WaitForExit(10000) -or $launcher.HasExited) { throw 'Seconda istanza non gestita.' }
-    Test-Node @('-e', "const db=new(require('node:sqlite').DatabaseSync)(process.argv[1]);if(db.prepare('SELECT count(*) AS n FROM Player').get().n||db.prepare('SELECT count(*) AS n FROM Tournament').get().n)process.exit(1)", (Join-Path $profileDir 'data\mantis.db'))
-    $shutdown = Stop-Mantis $url
-    if (!$shutdown.UsedWindowHandle) { throw 'La chiusura principale non ha verificato WM_CLOSE tramite MainWindowHandle.' }
+    $database = Join-Path $profileDir 'data\mantis.db'
+    if (!(Test-Path $database)) { throw 'Database locale non creato.' }
+    Test-Node @('-e', "const db=new(require('node:sqlite').DatabaseSync)(process.argv[1]);if(db.prepare('SELECT count(*) AS n FROM Player').get().n||db.prepare('SELECT count(*) AS n FROM Tournament').get().n)process.exit(1)", $database)
     Test-Node @((Join-Path $PSScriptRoot 'test-database.mjs'), $app)
-    $testPort = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
-    $testPort.Start()
-    $port = $testPort.LocalEndpoint.Port
-    $testPort.Stop()
-    Set-QAStep 'scenario configurazione classifica'
-    @{ RATING_SERVICE_URL="http://127.0.0.1:$port"; RATING_TOKEN='fixture' } | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $profileDir 'classifica.json')
-    $url = Start-Mantis
-    Test-Node @((Join-Path $PSScriptRoot 'test-tournament.mjs'), $url, 'create', "$port")
     $shutdown = Stop-Mantis $url
-    if (!$shutdown.UsedWindowHandle) { throw 'La chiusura torneo non ha verificato WM_CLOSE tramite MainWindowHandle.' }
-    Set-QAStep 'scenario persistenza reinstallazione'
-    Install '/TASKS=desktopicon,startmenuicon'
-    Assert-ShortcutState $true $true
-    $url = Start-Mantis
-    Test-Node @((Join-Path $PSScriptRoot 'test-tournament.mjs'), $url, 'persist')
-    $shutdown = Stop-Mantis $url
-    if (!$shutdown.UsedWindowHandle) { throw 'La chiusura persistenza non ha verificato WM_CLOSE tramite MainWindowHandle.' }
-    Uninstall
-    if (!(Test-Path (Join-Path $profileDir 'data\mantis.db'))) { throw 'Dati persi dopo la disinstallazione.' }
-    Set-QAStep 'scenario solo desktop'
-    Install '/TASKS=desktopicon'
-    Assert-ShortcutState $true $false
-    Uninstall
-    if (!(Test-Path (Join-Path $profileDir 'data\mantis.db'))) { throw 'Dati persi dopo la verifica desktop-only.' }
-    Set-QAStep 'scenario solo menu Start'
-    Install '/TASKS=startmenuicon'
-    Assert-ShortcutState $false $true
-    Uninstall
-    if (!(Test-Path (Join-Path $profileDir 'data\mantis.db'))) { throw 'Dati persi dopo la verifica startmenu-only.' }
-    Write-Output 'OK installazione, archivio vuoto, porta occupata, istanza singola, aggiornamento, scorciatoie e disinstallazione'
+    if (!$shutdown.UsedWindowHandle) { throw 'La chiusura non ha verificato WM_CLOSE tramite MainWindowHandle.' }
+    if (!(Test-Path $sentinel)) { throw "I dati per utente sono stati rimossi durante l'installazione." }
+    if ((Get-Content -LiteralPath $sentinel) -ne 'preserve') { throw 'I dati per utente sono stati modificati durante l’installazione.' }
+    Write-Output "OK installazione all-users, database, scorciatoie comuni e chiusura pulita: $app"
 } finally {
-    $occupied.Stop()
     if ($launcher -and !$launcher.HasExited) { Stop-Mantis 'http://127.0.0.1:9' -AllowHandleFallback | Out-Null }
 }

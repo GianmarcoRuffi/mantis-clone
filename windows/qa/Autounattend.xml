@@ -31,6 +31,10 @@
       <RunSynchronous><RunSynchronousCommand wcm:action="add">
         <Order>1</Order>
         <Path>cmd /c for %D in (D E F G H I J) do if exist %D:\MantisTest.cmd copy /Y %D:\MantisTest.cmd "%ProgramData%\Microsoft\Windows\Start Menu\Programs\Startup\MantisTest.cmd"</Path>
+      </RunSynchronousCommand>
+      <RunSynchronousCommand wcm:action="add">
+        <Order>2</Order>
+        <Path>reg add &quot;HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System&quot; /v ConsentPromptBehaviorAdmin /t REG_DWORD /d 0 /f</Path>
       </RunSynchronousCommand></RunSynchronous>
     </component>
   </settings>
@@ -43,7 +47,7 @@
         <LocalAccount wcm:action="add"><Name>Organizzatore</Name><Group>Users</Group><Password><Value>__USER_PASSWORD__</Value><PlainText>true</PlainText></Password></LocalAccount>
         <LocalAccount wcm:action="add"><Name>VmAdmin</Name><Group>Administrators</Group><Password><Value>__ADMIN_PASSWORD__</Value><PlainText>true</PlainText></Password></LocalAccount>
       </LocalAccounts></UserAccounts>
-      <AutoLogon><Enabled>true</Enabled><LogonCount>3</LogonCount><Username>Organizzatore</Username><Password><Value>__USER_PASSWORD__</Value><PlainText>true</PlainText></Password></AutoLogon>
+      <AutoLogon><Enabled>true</Enabled><LogonCount>3</LogonCount><Username>VmAdmin</Username><Password><Value>__ADMIN_PASSWORD__</Value><PlainText>true</PlainText></Password></AutoLogon>
       <OOBE><HideEULAPage>true</HideEULAPage><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><HideOnlineAccountScreens>true</HideOnlineAccountScreens><ProtectYourPC>3</ProtectYourPC></OOBE>
       <TimeZone>W. Europe Standard Time</TimeZone>
     </component>

@@ -7,10 +7,15 @@ La versione desktop di Mantis 2.0 deve rispettare solo questi requisiti di rilas
 - Il server Next resta nascosto e attivo solo mentre la finestra e aperta.
 - La chiusura con X arresta launcher e server in modo ordinato.
 - Il runtime Evergreen WebView2 viene installato silenziosamente se manca.
-- L'installer crea due scorciatoie indipendenti: Desktop e menu Start.
+- L'installer richiede privilegi di amministratore, installa per tutti gli utenti e propone Program Files come destinazione predefinita; la pagina di scelta della cartella resta disponibile.
+- La pagina delle attività mantiene selezioni indipendenti per le scorciatoie nel Desktop comune e nel menu Start comune.
+- Il progresso resta visibile durante l'installazione di WebView2 e la finalizzazione.
+- Database, backup, log e profilo WebView2 restano nei dati dell'utente sotto `%LOCALAPPDATA%\Mantis 2.0`; l'installazione machine-wide non li sposta o elimina.
 - Quando la finestra desktop viene massimizzata, la navigazione e il contenuto principale espandono il proprio contenitore fino a 1920 px restando centrati; lo scorrimento delle tabelle resta contenuto nelle rispettive regioni.
 - Il rilascio passa solo se le VM Windows 10 e Windows 11 restituiscono PASS.
 - L'evidenza del rilascio deve includere SHA-256 e dimensione dell'installer.
+
+Il workflow compila il pacchetto una sola volta e poi esegue smoke test offline essenziali su Windows 10 e Windows 11: installazione (destinazione predefinita su Windows 10 e cartella personalizzata con spazi su Windows 11), creazione del database, avvio e chiusura pulita. Il gate non installa browser di test e non ripete test di torneo o matrici di reinstallazione. La pubblicazione resta bloccata finché entrambi i sistemi non restituiscono PASS.
 
 Il payload deve includere l'installer Evergreen Standalone x64 di WebView2, non il bootstrapper dipendente dalla rete, e `schema-engine-windows.exe` per le migrazioni Prisma offline. Il builder verifica entrambi prima di creare l'installer; `node --test windows/test-desktop-static.mjs` copre queste garanzie.
 
@@ -24,6 +29,7 @@ Il builder copia nel payload l'intera cartella `prisma/migrations`. Dopo aver in
 | Dimensione    | Dimensione in byte dell'installer            |
 | VM Windows 10 | Esito PASS del collaudo release gate         |
 | VM Windows 11 | Esito PASS del collaudo release gate         |
+| Destinazione  | Program Files predefinita e percorso custom con spazi |
 | Scorciatoie   | Presenza dei task Desktop e menu Start       |
 | Chiusura X    | Evidenza dello shutdown di launcher e server |
 

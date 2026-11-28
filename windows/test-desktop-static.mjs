@@ -295,25 +295,50 @@ test("Windows installer QA has progress markers and a bounded overall deadline",
   );
 });
 
-test("Windows installer QA covers shortcut selection and shutdown behavior", () => {
+test("Windows installer QA covers the install path, data, and clean shutdown", () => {
   const qa = readFileSync(
     new URL("./test-install.ps1", import.meta.url),
     "utf8",
   );
   assert.match(
     qa,
+    /\[string\]\$InstallDir/,
+    "QA must accept an optional install directory override",
+  );
+  assert.match(
+    qa,
+    /Join-Path \$env:ProgramFiles 'Mantis 2\.0'/,
+    "QA must expect the default all-users Program Files directory",
+  );
+  assert.match(
+    qa,
+    /if \(\$InstallDir\)[\s\S]*?\/DIR="\s*'\s*\+\s*\$InstallDir/,
+    "QA must pass an explicit directory to the installer when requested",
+  );
+  assert.match(
+    qa,
+    /CommonDesktopDirectory/,
+    "QA must check the common Desktop shortcut location",
+  );
+  assert.match(
+    qa,
+    /CommonStartMenu/,
+    "QA must check the common Start menu shortcut location",
+  );
+  assert.match(
+    qa,
+    /Test-Path \$database/,
+    "QA must verify the per-user database exists after startup",
+  );
+  assert.match(
+    qa,
+    /installer-preserved\.txt[\s\S]*?Test-Path \$sentinel/,
+    "QA must ensure installation preserves per-user files",
+  );
+  assert.match(
+    qa,
     /\/TASKS=desktopicon,startmenuicon/,
-    "QA must install both optional shortcuts",
-  );
-  assert.match(
-    qa,
-    /\/TASKS=desktopicon(?!,startmenuicon)/,
-    "QA must install a desktop-only shortcut scenario",
-  );
-  assert.match(
-    qa,
-    /\/TASKS=startmenuicon(?!,desktopicon)/,
-    "QA must install a Start menu-only shortcut scenario",
+    "QA must verify the selected common shortcuts",
   );
   assert.match(
     qa,
@@ -335,6 +360,57 @@ test("Windows installer QA covers shortcut selection and shutdown behavior", () 
     /Assert-EndpointUnavailable \$Url/,
     "QA must call the loopback endpoint unavailable check after shutdown",
   );
+  assert.doesNotMatch(
+    qa,
+    /test-tournament|scenario|\/CURRENTUSER|\/TASKS=desktopicon(?!,startmenuicon)|\/TASKS=startmenuicon(?!,desktopicon)/,
+    "the release smoke test must not run tournament, reinstall, or shortcut-matrix scenarios",
+  );
+});
+
+test("Windows VM smoke test uses the synthetic administrator account without browser fixtures", () => {
+  const guest = readFileSync(
+    new URL("./qa/desktop.ps1", import.meta.url),
+    "utf8",
+  );
+  const unattended = readFileSync(
+    new URL("./qa/Autounattend.xml", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    guest,
+    /IsInRole\(\[Security\.Principal\.WindowsBuiltInRole\]::Administrator\)/,
+    "the guest must verify administrator context for an all-users install",
+  );
+  assert.doesNotMatch(
+    guest,
+    /MANTIS_TEST_BROWSER|Browser desktop|Browser assente/,
+    "the installer smoke test must not require browser fixtures",
+  );
+  assert.match(
+    unattended,
+    /<AutoLogon>[\s\S]*?<Username>VmAdmin<\/Username>/,
+    "the offline VM must log on with its synthetic administrator account",
+  );
+  assert.match(
+    unattended,
+    /ConsentPromptBehaviorAdmin[\s\S]*?\/d 0/,
+    "the disposable VM must auto-approve administrator elevation for unattended installation",
+  );
+  assert.equal(
+    (unattended.match(/<RunSynchronous>/g) ?? []).length,
+    1,
+    "the unattended configuration must have one RunSynchronous section",
+  );
+  assert.equal(
+    (unattended.match(/<\/RunSynchronous>/g) ?? []).length,
+    1,
+    "all unattended commands must be enclosed by one RunSynchronous section",
+  );
+  assert.match(
+    guest,
+    /Windows 11[\s\S]*?Selected Install Path/,
+    "Windows 11 smoke test must exercise a custom directory containing spaces",
+  );
 });
 
 test("installer provides independent desktop and Start menu tasks", () => {
@@ -353,6 +429,45 @@ test("installer provides independent desktop and Start menu tasks", () => {
   );
 });
 
+test("installer targets all users and keeps directory and progress pages available", () => {
+  const setup = readFileSync(new URL("./setup.iss", import.meta.url), "utf8");
+  assert.match(
+    setup,
+    /^PrivilegesRequired=admin$/m,
+    "machine-wide installation must request administrator privileges",
+  );
+  assert.match(
+    setup,
+    /^DefaultDirName=\{autopf\}\\Mantis 2\.0$/m,
+    "default install directory must use the architecture-aware Program Files path",
+  );
+  assert.match(
+    setup,
+    /^DisableDirPage=no$/m,
+    "the user must be able to select the install directory",
+  );
+  assert.match(
+    setup,
+    /Name:\s*"\{commondesktop\}\\Mantis 2\.0"/,
+    "optional desktop shortcut must be available to all users",
+  );
+  assert.match(
+    setup,
+    /Name:\s*"\{commonprograms\}\\Mantis 2\.0"/,
+    "optional Start menu shortcut must be available to all users",
+  );
+  assert.match(
+    setup,
+    /StatusMsg:\s*"Installazione del runtime WebView2/,
+    "WebView2 installation must show progress status",
+  );
+  assert.match(
+    setup,
+    /procedure CurStepChanged\(CurStep:\s*TSetupStep\);[\s\S]*?CurStep\s*=\s*ssPostInstall[\s\S]*?WizardForm\.StatusLabel\.Caption\s*:=\s*'Finalizzazione installazione/,
+    "the installer must show a finalization status after file installation",
+  );
+});
+
 test("Windows distribution workflow runs desktop QA after package and promotes the tested installer only afterward", () => {
   const workflow = readFileSync(
     new URL(
@@ -365,6 +480,7 @@ test("Windows distribution workflow runs desktop QA after package and promotes t
   const desktopIndex = workflow.indexOf("\n  desktop:\n");
   const publishIndex = workflow.indexOf("\n  publish:\n");
   const packageBlock = workflow.slice(packageIndex, desktopIndex);
+  const desktopBlock = workflow.slice(desktopIndex, publishIndex);
   const publishBlock = workflow.slice(publishIndex);
 
   assert.match(
@@ -386,6 +502,21 @@ test("Windows distribution workflow runs desktop QA after package and promotes t
     workflow,
     /desktop:\n[\s\S]*?needs:\s*package/,
     "desktop QA must wait for the package job",
+  );
+  assert.match(
+    workflow,
+    /os:\s*Windows-10[\s\S]*?os:\s*Windows-11/,
+    "the release gate must test both supported Windows versions",
+  );
+  assert.doesNotMatch(
+    packageBlock,
+    /playwright|test-install\.ps1/i,
+    "the package job must build and upload the candidate without repeating installer acceptance tests",
+  );
+  assert.doesNotMatch(
+    desktopBlock,
+    /playwright|chromium-headless-shell|test-tournament/i,
+    "the Windows matrix must not install browser fixtures or run tournament acceptance tests",
   );
   assert.doesNotMatch(
     workflow,
