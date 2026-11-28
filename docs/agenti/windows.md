@@ -19,6 +19,8 @@ Il workflow compila il pacchetto una sola volta e poi esegue smoke test offline 
 
 Il payload deve includere l'installer Evergreen Standalone x64 di WebView2, non il bootstrapper dipendente dalla rete, e `schema-engine-windows.exe` per le migrazioni Prisma offline. Il builder verifica entrambi prima di creare l'installer; `node --test windows/test-desktop-static.mjs` copre queste garanzie.
 
+La distribuzione WinGet è in attesa di approvazione nel repository community Microsoft. Il manifest sorgente è in `winget/manifests/<versione>` e deve riportare URL e SHA-256 esatti dell'EXE già pubblicato. Solo dopo l'accettazione e l'indicizzazione documentare `winget install --id GianmarcoRuffi.Mantis --exact --interactive` come comando disponibile. WinGet verifica l'hash prima di avviare l'installer, ma non firma l'EXE e non elimina gli avvisi di SmartScreen o di editore sconosciuto.
+
 Il builder copia nel payload l'intera cartella `prisma/migrations`. Dopo aver integrato una nuova migrazione nel branch `windows-distribution`, rigenerare l'installer ed eseguire il workflow Windows: la release resta bloccata finché le VM Windows 10 e Windows 11 non restituiscono PASS e non sono registrati hash e dimensione del nuovo pacchetto.
 
 ## Evidenza richiesta
