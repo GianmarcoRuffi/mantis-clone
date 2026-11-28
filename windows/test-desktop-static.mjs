@@ -365,6 +365,11 @@ test("Windows installer QA covers the install path, data, and clean shutdown", (
     /test-tournament|scenario|\/CURRENTUSER|\/TASKS=desktopicon(?!,startmenuicon)|\/TASKS=startmenuicon(?!,desktopicon)/,
     "the release smoke test must not run tournament, reinstall, or shortcut-matrix scenarios",
   );
+  assert.doesNotMatch(
+    qa,
+    /test-database\.mjs|prepareDatabase/,
+    "the release smoke test must not rerun the extended migration and backup suite",
+  );
 });
 
 test("Windows VM smoke test uses the synthetic administrator account without browser fixtures", () => {
@@ -526,6 +531,11 @@ test("Windows distribution workflow runs desktop QA after package and promotes t
     desktopBlock,
     /playwright|chromium-headless-shell|test-tournament/i,
     "the Windows matrix must not install browser fixtures or run tournament acceptance tests",
+  );
+  assert.doesNotMatch(
+    desktopBlock,
+    /test-database\.mjs|windows\/database\.mjs/,
+    "the Windows matrix must not stage the extended migration test",
   );
   assert.doesNotMatch(
     workflow,

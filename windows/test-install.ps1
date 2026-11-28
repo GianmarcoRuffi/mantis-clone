@@ -143,7 +143,6 @@ try {
     $database = Join-Path $profileDir 'data\mantis.db'
     if (!(Test-Path $database)) { throw 'Database locale non creato.' }
     Test-Node @('-e', "const db=new(require('node:sqlite').DatabaseSync)(process.argv[1]);if(db.prepare('SELECT count(*) AS n FROM Player').get().n||db.prepare('SELECT count(*) AS n FROM Tournament').get().n)process.exit(1)", $database)
-    Test-Node @((Join-Path $PSScriptRoot 'test-database.mjs'), $app)
     $shutdown = Stop-Mantis $url
     if (!$shutdown.UsedWindowHandle) { throw 'La chiusura non ha verificato WM_CLOSE tramite MainWindowHandle.' }
     if (!(Test-Path $sentinel)) { throw "I dati per utente sono stati rimossi durante l'installazione." }
