@@ -46,4 +46,3 @@ Questo dossier raccoglie schermate, flussi e copertura per la replica delle oper
 La vista operativa del torneo deve mantenere un contesto persistente (nome, stato e round selezionato), con sezioni per iscritti, turno, classifica e storico. Dentro il turno, tenere tabella e azione sul match vicine; rendere chiaro se si sta inserendo un risultato corrente o correggendo uno storico, se il torneo è chiuso e quali azioni sono bloccate. Le conferme di chiusura, annullamento, rimozione, import e ripristino devono esplicitare l'effetto sui dati.
 
 Usare tabelle compatte a larghezza adattiva, barre di azioni coerenti con quelle già presenti nel workspace 2.0, stati vuoti con un passo successivo utile e dialog accessibili per operazioni di supporto. Per strumenti secondari partire da pannelli autonomi raggiungibili dal contesto del torneo, senza appesantire la schermata di inserimento risultati.
-

@@ -46,4 +46,3 @@
 - **Tavoli:** assegnare o cambiare numeri tavolo, disporre i giocatori, impostare il numero iniziale e scegliere un tavolo casuale.
 - **Penalità:** accedere al menu dopo aver impostato almeno un arbitro; la schermata di dettaglio non è stata aperta in assenza della precondizione sul torneo campione.
 - **Import/export:** HTML e XML esportano turni/classifiche; file torneo trasferisce lo stato del torneo. Sono operazioni distinte dalla pubblicazione della classifica generale online.
-
