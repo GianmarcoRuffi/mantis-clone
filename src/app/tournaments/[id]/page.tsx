@@ -1,5 +1,6 @@
 import { requireStaff } from '@/lib/access'
 import { publishRating } from '@/lib/publish-rating'
+import { getRatingToken } from '@/lib/rating-config'
 import { randomUUID } from 'node:crypto'
 import Link from 'next/link'
 import { automaticRounds, eliminationEntrants, eliminationRounds } from '@/lib/tournament-rules'
@@ -35,6 +36,7 @@ import { INVALID_UDE_ID_MESSAGE, OFFICIAL_UDE_ID_PATTERN, OPTIONAL_UDE_ID_HINT }
 import { PlayerProfileFields } from '@/components/player-profile-fields'
 import { TournamentMetadataFields } from '@/components/tournament-metadata-fields'
 import { TournamentTimerLauncher } from '@/components/tournament-timer-launcher'
+import { RatingTokenDialog } from '@/components/rating-token-dialog'
 
 function tournamentStatusMessage(status?: string) {
   switch (status) {
@@ -279,7 +281,11 @@ export default async function TournamentDetailPage({
     (t.currentRound === 0 ? t.enrollments.some((e) => !e.dropped) : complete) &&
     isViewingCurrentRound
   const active = t.progress === TOURN_PROGRESS.ACTIVE
-  const canPublish = t.gameId === 1 && t.progress === TOURN_PROGRESS.FINISHED
+  const canPublish =
+    t.gameId === 1 &&
+    t.progress === TOURN_PROGRESS.FINISHED &&
+    t.enrollments.length > 0
+  const ratingTokenConfigured = canPublish ? Boolean(await getRatingToken()) : false
   const playersTab = searchParams?.tab === 'players'
   const isStandings = !playersTab && searchParams?.view === 'standings'
   const baseHref = `/tournaments/${t.id}?round=${selectedRound}`
@@ -412,18 +418,22 @@ export default async function TournamentDetailPage({
           {displayStandingsRound > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=standings&round=${selectedRound}`}>Scarica classifica PDF</a>}
           <TournamentTimerLauncher tournamentId={t.id} />
           {canPublish && (
-            <ConfirmSubmitButton
-              type="submit"
-              form="publish-tournament-rating"
-              confirmMessage={t.ratingConflict != null ? `Confermare la pubblicazione sulla revisione online ${t.ratingConflict}?` : 'Confermare la pubblicazione dei risultati?'}
-              className="rounded border border-mantis-700 bg-mantis-700 px-3 py-1.5 text-left text-sm font-medium text-white hover:bg-mantis-800"
-            >
-              {t.ratingConflict != null ? 'Conferma riconciliazione' : t.ratingPending
+            <RatingTokenDialog
+              formId="publish-tournament-rating"
+              tokenConfigured={ratingTokenConfigured}
+              serverManaged={Boolean(process.env.VERCEL)}
+              initialError={searchParams?.status === 'rating-token-rejected'
+                ? 'Token non accettato dalla classifica. Verificarlo o richiederne uno nuovo all’amministratore.'
+                : undefined}
+              confirmationMessage={t.ratingConflict != null
+                ? `Confermare la pubblicazione sulla revisione online ${t.ratingConflict}?`
+                : 'Confermare la pubblicazione dei risultati?'}
+              label={t.ratingConflict != null ? 'Conferma riconciliazione' : t.ratingPending
                 ? 'Riprova invio'
                 : t.ratingRevision
                   ? 'Invia rettifica alla classifica generale'
                   : 'Invia risultati torneo alla classifica generale'}
-            </ConfirmSubmitButton>
+            />
           )}
           {active ? (
             <form action={closeTournament.bind(null, t.id)}>
@@ -475,7 +485,8 @@ export default async function TournamentDetailPage({
               {t.ratingRevision}
             </p>
           )}
-          {searchParams?.status?.startsWith('rating-') && (
+          {searchParams?.status?.startsWith('rating-') &&
+            searchParams.status !== 'rating-token-rejected' && (
             <p role="status">{searchParams.status.slice(7)}</p>
           )}
         </form>

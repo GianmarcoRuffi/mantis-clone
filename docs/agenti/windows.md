@@ -23,6 +23,27 @@ La distribuzione WinGet è in attesa di approvazione nel repository community Mi
 
 Il builder copia nel payload l'intera cartella `prisma/migrations`. Dopo aver integrato una nuova migrazione nel branch `windows-distribution`, rigenerare l'installer ed eseguire il workflow Windows: la release resta bloccata finché le VM Windows 10 e Windows 11 non restituiscono PASS e non sono registrati hash e dimensione del nuovo pacchetto.
 
+## Token della classifica
+
+L'organizzatore richiede il token Bearer all'amministratore della classifica;
+account e password non sono accettati dall'endpoint. Inserirlo nella modale
+mostrata al primo invio: il launcher imposta `MANTIS_CONFIG_DIR` nel profilo
+`%LOCALAPPDATA%\Mantis 2.0` e il token viene salvato in `classifica.json`,
+separato dal database SQLite, dai backup e dagli export. Dopo un 401/403 la
+modale si riapre e il risultato pendente resta disponibile per il retry. Per
+il gestionale online su Vercel, invece, l'amministratore configura `RATING_TOKEN`
+nei segreti server; non va inserito nella configurazione desktop.
+
+## Catalogo iniziale legacy
+
+Per convertire i dati Access prima di pubblicare il catalogo scaricabile, eseguire dalla cartella `mantis-clone`:
+
+```bash
+npm run catalog:export:mantis -- /percorso/esplicito/mantis-catalog-v1.json
+```
+
+Il comando usa `../Mantis/Mantis.mdb`, richiede `mdb-export` (pacchetto locale `.mdbtools-local` o `PATH`) e non pubblica né inserisce il JSON nel repository. Controllare l'anteprima d'importazione in un database di prova e verificare i metadati predefiniti segnalati dal comando. Solo dopo il controllo manuale allegare `mantis-catalog-v1.json` a una release di `GianmarcoRuffi/mantis-downloads`.
+
 ## Evidenza richiesta
 
 | Campo         | Descrizione                                  |

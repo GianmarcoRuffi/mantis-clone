@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import { chromium, type Page, type Locator } from 'playwright'
+import { chromium, type Page, type Locator, type Request } from 'playwright'
 import type { PrismaClient } from '@prisma/client'
 import { calculateStandings } from '../../src/lib/standings'
 import { cases, loadFixture, loadReference, compareRows, referenceCheck,
@@ -266,7 +266,7 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
       await db.player.deleteMany({ where: { id: confirmPlayer.id } })
     }
     const validationPosts: string[] = []
-    const trackValidationPost = (request: import('playwright').Request) => {
+    const trackValidationPost = (request: Request) => {
       if (request.method() === 'POST' && request.url().startsWith(baseUrl)) {
         validationPosts.push(request.url())
       }
@@ -308,6 +308,171 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
     } finally {
       page.off('request', trackValidationPost)
     }
+    await visit(`${baseUrl}/data`)
+    const catalogUrl = 'https://github.com/GianmarcoRuffi/mantis-downloads/releases/latest/download/mantis-catalog-v1.json'
+    assert.equal(
+      await page.getByRole('link', { name: 'Scarica catalogo legacy (GitHub)' }).getAttribute('href'),
+      catalogUrl,
+      'The downloadable legacy catalog links to the published asset',
+    )
+    const catalog = {
+      version: 1,
+      players: [
+        { firstName: 'CatalogAda', lastName: 'Import', udeId: '1234567890' },
+        { firstName: 'CatalogGrace', lastName: 'Import' },
+      ],
+      tournaments: [{
+        sourceId: 'ui-legacy-data',
+        name: 'Catalog import storico',
+        date: '2020-06-15',
+        type: 'SWISS',
+        format: 'CONSTRUCTED',
+        gameId: 1,
+        roundCount: 4,
+        location: 'Sala legacy',
+      }],
+    }
+    await page.locator('input[name="catalog"]').setInputFiles({
+      name: 'catalog.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(catalog)),
+    })
+    await page.getByRole('button', { name: 'Anteprima catalogo', exact: true }).click()
+    await page.getByText('Giocatori da inserire: 2 · già presenti: 0').waitFor()
+    await page.getByText('Tornei da inserire: 1 · già presenti: 0').waitFor()
+    await page.getByRole('button', { name: 'Importa catalogo', exact: true }).click()
+    let importDialog = page.getByRole('dialog')
+    assert.equal(await importDialog.count(), 1, 'Import requires Mantis confirmation')
+    assert.deepEqual(nativeDialogs, [], 'Import confirmation does not use a browser popup')
+    await importDialog.getByRole('button', { name: 'Annulla', exact: true }).click()
+    assert.equal(await db.tournament.count({ where: { legacySourceId: 'ui-legacy-data' } }), 0,
+      'Canceling the import leaves the database unchanged')
+    await page.getByRole('button', { name: 'Importa catalogo', exact: true }).click()
+    importDialog = page.getByRole('dialog')
+    await importDialog.getByRole('button', { name: 'Conferma', exact: true }).click()
+    await page.getByText(
+      'Import completato. Giocatori inseriti: 2; già presenti: 0. Tornei inseriti: 1; già presenti: 0.',
+    ).waitFor()
+    const importedTournament = await db.tournament.findUniqueOrThrow({
+      where: { legacySourceId: 'ui-legacy-data' },
+    })
+    assert.equal(importedTournament.progress, 'FINISHED')
+    assert.equal(importedTournament.currentRound, 0)
+    assert.equal(await db.enrollment.count({ where: { tournamentId: importedTournament.id } }), 0)
+    await visit(`${baseUrl}/tournaments/${importedTournament.id}?tab=players`)
+    assert.equal(await page.getByRole('link', { name: 'Iscritti (0)' }).count(), 1)
+    assert.equal(await page.locator('#publish-tournament-rating').count(), 0)
+    assert.equal(await page.getByRole('button', { name: /Invia .*classifica generale/ }).count(), 0)
+
+    const exportResponse = await page.request.get(`${baseUrl}/api/data/catalog`)
+    assert.ok(exportResponse.ok(), 'Catalog export endpoint returns a downloadable file')
+    assert.match(exportResponse.headers()['content-disposition'] ?? '', /mantis-catalog-v1\.json/)
+    const exportedCatalog = await exportResponse.json()
+    assert.deepEqual(
+      Object.keys(exportedCatalog.players.find((player: { firstName: string }) =>
+        player.firstName === 'CatalogAda')).sort(),
+      ['firstName', 'lastName', 'udeId'],
+      'Export contains only the allowed player fields',
+    )
+    assert.deepEqual(
+      Object.keys(exportedCatalog.tournaments.find((tournament: { sourceId: string }) =>
+        tournament.sourceId === 'ui-legacy-data')).sort(),
+      ['date', 'format', 'gameId', 'location', 'name', 'roundCount', 'sourceId', 'type'],
+      'Export contains only the allowed tournament fields',
+    )
+
+    await visit(`${baseUrl}/data`)
+    const oversizedRequests: string[] = []
+    const trackOversizedRequest = (request: Request) => {
+      if (request.method() === 'POST' && request.url().startsWith(baseUrl)) {
+        oversizedRequests.push(request.url())
+      }
+    }
+    page.on('request', trackOversizedRequest)
+    try {
+      await page.locator('input[name="catalog"]').setInputFiles({
+        name: 'oversized.json',
+        mimeType: 'application/json',
+        buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+      })
+      await page.getByRole('button', { name: 'Anteprima catalogo', exact: true }).click()
+      const oversizedDialog = page.getByRole('dialog')
+      await oversizedDialog.waitFor()
+      assert.match(await oversizedDialog.innerText(), /5 MiB/)
+      assert.deepEqual(nativeDialogs, [], 'Upload validation does not use a browser popup')
+      assert.deepEqual(oversizedRequests, [], 'Oversized uploads are rejected before reaching the server')
+      await oversizedDialog.getByRole('button', { name: 'Chiudi', exact: true }).click()
+    } finally {
+      page.off('request', trackOversizedRequest)
+    }
+
+    const backupRequests: string[] = []
+    const trackBackupRequest = (request: Request) => {
+      if (request.url().includes('/api/data/database')) backupRequests.push(request.url())
+    }
+    page.on('request', trackBackupRequest)
+    try {
+      const backupButton = page.getByRole('button', { name: 'Scarica backup SQLite', exact: true })
+      await backupButton.click()
+      const backupDialog = page.getByRole('dialog')
+      assert.equal(await backupDialog.count(), 1, 'Backup download requires Mantis confirmation')
+      assert.deepEqual(backupRequests, [], 'Backup download does not start before confirmation')
+      await backupDialog.getByRole('button', { name: 'Annulla', exact: true }).click()
+      assert.deepEqual(backupRequests, [], 'Canceling backup confirmation does not download the file')
+      await backupButton.click()
+      const downloadPromise = page.waitForEvent('download')
+      await page.getByRole('dialog').getByRole('button', { name: 'Conferma', exact: true }).click()
+      const download = await downloadPromise
+      assert.match(download.suggestedFilename(), /^mantis-backup-.*\.db$/)
+      assert.equal(backupRequests.length, 1, 'Backup starts only after explicit confirmation')
+    } finally {
+      page.off('request', trackBackupRequest)
+    }
+    const tokenPlayer = await db.player.create({
+      data: { firstName: 'Rating', lastName: 'Token Dialog', udeId: '1234567890' },
+    })
+    const tokenTournament = await db.tournament.create({
+      data: {
+        name: 'Rating token dialog test',
+        gameId: 1,
+        progress: 'FINISHED',
+        enrollments: { create: { playerId: tokenPlayer.id } },
+      },
+    })
+    const publishRequests: string[] = []
+    const trackPublishRequest = (request: Request) => {
+      if (request.method() === 'POST' && request.url().startsWith(`${baseUrl}/tournaments/${tokenTournament.id}`)) {
+        publishRequests.push(request.url())
+      }
+    }
+    page.on('request', trackPublishRequest)
+    try {
+      await visit(`${baseUrl}/tournaments/${tokenTournament.id}`)
+      await page.getByRole('button', { name: /Invia risultati torneo alla classifica generale/ }).click()
+      let tokenDialog = page.getByRole('dialog')
+      await tokenDialog.waitFor()
+      assert.match(await tokenDialog.innerText(), /token/i)
+      assert.match(await tokenDialog.innerText(), /amministratore/i)
+      assert.deepEqual(publishRequests, [], 'Opening token setup does not publish')
+      await tokenDialog.getByRole('button', { name: 'Annulla', exact: true }).click()
+      assert.deepEqual(publishRequests, [], 'Canceling token setup does not publish')
+      assert.equal((await db.tournament.findUniqueOrThrow({
+        where: { id: tokenTournament.id },
+      })).ratingPending, null)
+
+      await visit(`${baseUrl}/tournaments/${tokenTournament.id}?status=rating-token-rejected`)
+      tokenDialog = page.getByRole('dialog')
+      await tokenDialog.waitFor()
+      assert.match(await tokenDialog.innerText(), /non accettato|autenticazione.*rifiutata/i)
+      assert.equal(await tokenDialog.locator('input[type="password"]').inputValue(), '')
+      await tokenDialog.getByRole('button', { name: 'Annulla', exact: true }).click()
+      add('*', 0, 'rating-token-dialog', [])
+    } finally {
+      page.off('request', trackPublishRequest)
+      await db.enrollment.deleteMany({ where: { tournamentId: tokenTournament.id } })
+      await db.tournament.delete({ where: { id: tokenTournament.id } })
+      await db.player.delete({ where: { id: tokenPlayer.id } })
+    }
     await visit(`${smokeUrl}?status=invalid-tournament-metadata`)
     const metadataError = page.getByRole('status').filter({
       hasText: "Controlla la località, l'organizzatore e l'elenco degli arbitri.",
@@ -348,7 +513,11 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
       await action(page, () => page.getByRole('button', { name: 'Annulla ultimo round', exact: true }).click())
       assert.equal((await db.tournament.findUniqueOrThrow({ where: { id: smoke.id } })).currentRound, 0)
       assert.equal(await db.match.count({ where: { tournamentId: smoke.id } }), 0)
-      assert.equal(await page.getByRole('button', { name: 'Annulla ultima azione', exact: true, includeHidden: true }).count(), 0)
+      await page.getByRole('button', {
+        name: 'Annulla ultima azione',
+        exact: true,
+        includeHidden: true,
+      }).waitFor({ state: 'detached' })
       if (!await page.getByText('Altre azioni', { exact: true }).evaluate(el => el.closest('details')?.open)) {
         await page.getByText('Altre azioni', { exact: true }).click()
       }

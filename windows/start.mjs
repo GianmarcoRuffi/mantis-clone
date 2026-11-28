@@ -26,6 +26,7 @@ async function start() {
   process.env.NODE_ENV = 'production'
   process.env.NEXT_TELEMETRY_DISABLED = '1'
   mkdirSync(profile, { recursive: true })
+  process.env.MANTIS_CONFIG_DIR = profile
   const config = path.join(profile, 'classifica.json')
   delete process.env.RATING_SERVICE_URL
   delete process.env.RATING_TOKEN

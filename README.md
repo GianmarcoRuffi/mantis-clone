@@ -2,6 +2,10 @@
 
 Mantis 2.0 è l’applicazione web locale, basata su Next.js e SQLite, con Prisma per il database.
 
+## Conferme e validazione dei moduli
+
+Le conferme e gli errori di validazione dei campi vengono mostrati in dialoghi Mantis. Annullando una conferma l’operazione non viene eseguita; chiudendo un avviso di validazione il focus torna al primo campo da correggere. I messaggi di stato non bloccanti restano visualizzati come toast.
+
 ## Mantis su Windows
 
 Su Windows 10 (versione 2004 o successiva) e Windows 11 a 64 bit (Intel/AMD), scarica [Mantis-2.0-Setup-x64.exe](https://github.com/GianmarcoRuffi/mantis-downloads/releases/latest/download/Mantis-2.0-Setup-x64.exe) e conferma la richiesta di privilegi di amministratore. Mantis viene installato per tutti gli utenti, con **Program Files** come destinazione predefinita; nella pagina della cartella puoi scegliere un percorso diverso. L’installer mostra lo stato di avanzamento durante l’installazione di WebView2 e la finalizzazione.
@@ -87,6 +91,21 @@ npm run db:migrate
 
 Gli script `npm run dev` e `npm run start` ascoltano su `127.0.0.1`.
 `npm run db:seed` importa i giocatori mancanti dall’archivio Mantis e conserva i dati presenti.
+
+## Gestire e trasferire i dati
+
+Apri **Gestione dati** (`/data`); online è riservata allo staff, mentre in locale segue la modalità di accesso configurata.
+Da questa pagina puoi importare un catalogo JSON v1 (massimo 5 MiB), vedere l’anteprima dei record nuovi e confermare l’importazione. L’import aggiunge giocatori e tornei mancanti senza sovrascrivere dati locali; i tornei storici vengono creati chiusi, senza iscritti, turni o risultati.
+
+L’esportazione del catalogo contiene solo nome, cognome, UDE ID e dati generali dei tornei. Il backup completo è disponibile solo con SQLite locale e, dopo conferma, scarica il database verificato; include anche profili locali e account staff, ma non `classifica.json` né le variabili dell’ambiente. Per PostgreSQL il backup SQLite è disabilitato.
+
+Per preparare il catalogo iniziale dal database Access legacy, esegui da `mantis-clone`:
+
+```bash
+npm run catalog:export:mantis -- /percorso/esplicito/mantis-catalog-v1.json
+```
+
+Il comando legge `../Mantis/Mantis.mdb` e scrive solo nel percorso indicato. Richiede `mdb-export` disponibile nel pacchetto locale `.mdbtools-local` oppure nel `PATH`; rifiuta codici non supportati e avvisa quando applica i valori predefiniti ai metadati mancanti. Prima di pubblicare, verifica il JSON importandolo in un database di prova e controlla i campi e i conteggi. Pubblica manualmente il file come asset `mantis-catalog-v1.json` in una release di `GianmarcoRuffi/mantis-downloads`; non aggiungere il catalogo con dati reali al repository applicativo.
 
 ## Preparare il database di test
 
@@ -245,19 +264,27 @@ come oggetto JSON che associa ogni organizzatore a un token distinto. In locale
 usare un file privato `.dev.vars`. Sul server usare `wrangler secret put ORGANIZERS`.
 Per pubblicare il Worker eseguire `wrangler deploy` nella stessa directory.
 
-In Mantis impostare `RATING_SERVICE_URL` e `RATING_TOKEN` nell'ambiente server,
-applicare le migrazioni Prisma e rigenerare il client. Chiudere il torneo,
-verificare data e categoria nel riquadro **Classifica generale** e
-confermare l'invio dal pulsante accanto ai PDF. L'invio usa gli ID già
-presenti nell'anagrafica. Se un nuovo profilo ha già un codice temporaneo nel
-formato del circuito, il Worker riserva quel codice. Per gli invii precedenti
-che non lo includono, il Worker può assegnare un codice autonomamente.
-Dopo una riapertura la classifica cambia soltanto al nuovo
-invio. Un errore di rete permette di riprovare con gli stessi risultati.
-Durante il retry restano bloccati riapertura, annullamento e recupero del round.
-In caso di conflitto verificare le revisioni mostrate e usare **Conferma riconciliazione**
-per inviare i risultati sulla revisione online. Il rating ordina i tornei per data
-di gioco e, nello stesso giorno, per ID. Aggiornare il Worker prima del gestionale.
+In Mantis impostare `RATING_SERVICE_URL` e applicare le migrazioni Prisma,
+quindi rigenerare il client. L'endpoint richiede un token Bearer personale
+dell'organizzatore: richiederlo all'amministratore della classifica; account e
+password non sono supportati. In locale, chiudere il torneo e usare il pulsante
+accanto ai PDF: se il token non è configurato, la modale permette di inserirlo
+e salvarlo nel profilo dell'app. Il token non fa parte del database né degli
+export. Su Vercel l'amministratore deve configurare `RATING_TOKEN` tra i segreti
+server; non è modificabile dalla modale.
+
+Verificare data e categoria nel riquadro **Classifica generale** prima
+dell'invio. L'invio usa gli ID già presenti nell'anagrafica. Se un nuovo profilo
+ha già un codice temporaneo nel formato del circuito, il Worker riserva quel
+codice. Per gli invii precedenti che non lo includono, il Worker può assegnare
+un codice autonomamente. Dopo una riapertura la classifica cambia soltanto al
+nuovo invio. Un errore di rete permette di riprovare con gli stessi risultati;
+un token rifiutato apre di nuovo la modale e conserva i risultati pendenti per
+il retry. Durante il retry restano bloccati riapertura, annullamento e recupero
+del round. In caso di conflitto verificare le revisioni mostrate e usare
+**Conferma riconciliazione** per inviare i risultati sulla revisione online. Il
+rating ordina i tornei per data di gioco e, nello stesso giorno, per ID.
+Aggiornare il Worker prima del gestionale.
 
 Test del motore con `npm run test:rules`. Test del servizio e del browser con
 `npm run test:rating` (Node 22.13+ e Chromium Playwright).

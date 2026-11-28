@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 
 import type { PrismaClient } from '@prisma/client'
 
+import { playerIdentityKey } from '../src/lib/player-identity'
 import { isLegacyTemporaryUdeId, isTemporaryUdeId } from '../src/lib/ude-id'
 
 const execFileAsync = promisify(execFile)
@@ -15,10 +16,9 @@ export type ImportedPlayer = {
   udeId: string | null
 }
 
-type RawPlayer = {
-  PlayerID: string
-  NameFirst: string
-  NameLast: string
+export type MdbTableExport = {
+  headers: string[]
+  rows: Record<string, string>[]
 }
 
 function decodeEscapedValue(value: string) {
@@ -49,23 +49,21 @@ function resolveLibraryPath(repoRoot: string) {
     .join(':')
 }
 
-function playerIdentityKey(player: ImportedPlayer) {
-  return player.udeId
-    ? `ude:${isLegacyTemporaryUdeId(player.udeId) ? player.udeId.toLowerCase() : player.udeId}`
-    : `name:${player.lastName.toLowerCase()}|${player.firstName.toLowerCase()}`
-}
-
 export function resolveDefaultMdbPath(repoRoot = process.cwd()) {
   return path.resolve(repoRoot, '../Mantis/Mantis.mdb')
 }
 
-async function exportPlayersFromMdb(mdbPath: string, repoRoot: string) {
+export async function exportMdbTable(
+  mdbPath: string,
+  tableName: string,
+  repoRoot = process.cwd(),
+): Promise<MdbTableExport> {
   const mdbExportBinary = resolveMdbExportBinary(repoRoot)
   const ldLibraryPath = resolveLibraryPath(repoRoot)
 
   const { stdout } = await execFileAsync(
     mdbExportBinary,
-    ['-d', '\t', '-Q', '-e', mdbPath, 'Player'],
+    ['-d', '\t', '-Q', '-e', mdbPath, tableName],
     {
       env: {
         ...process.env,
@@ -83,25 +81,27 @@ async function exportPlayersFromMdb(mdbPath: string, repoRoot: string) {
   if (!headerLine) throw new Error("Export MDB privo di intestazione.")
 
   const headers = headerLine.split('\t')
-  if (!['PlayerID', 'NameFirst', 'NameLast'].every(column => headers.includes(column))) {
-    throw new Error('Colonne mancanti nell’export MDB.')
-  }
-
-  return lines.map((line) => {
+  const rows = lines.map((line) => {
     const columns = line.split('\t').map(decodeEscapedValue)
-    const player = {} as Record<string, string>
+    const row: Record<string, string> = {}
 
     headers.forEach((header, index) => {
-      player[header] = columns[index] ?? ''
+      row[header] = columns[index] ?? ''
     })
 
-    return player as unknown as RawPlayer
+    return row
   })
+
+  return { headers, rows }
 }
 
 export async function loadPlayersFromMdb(mdbPath: string, repoRoot = process.cwd()) {
-  const rawPlayers = await exportPlayersFromMdb(mdbPath, repoRoot)
-  const normalizedPlayers = rawPlayers
+  const exportedPlayers = await exportMdbTable(mdbPath, 'Player', repoRoot)
+  if (!['PlayerID', 'NameFirst', 'NameLast'].every(column => exportedPlayers.headers.includes(column))) {
+    throw new Error('Colonne mancanti nell’export MDB.')
+  }
+
+  const normalizedPlayers = exportedPlayers.rows
     .map((player) => ({
       udeId: player.PlayerID?.trim() || null,
       firstName: player.NameFirst?.trim() || '',

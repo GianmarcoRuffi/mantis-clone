@@ -41,6 +41,7 @@ model Tournament {
   ratingConflict Int?
   ratingReceipt String?
   id           String       @id @default(cuid())
+  legacySourceId String?    @unique
   name         String
   location     String?
   organizer    String?

@@ -77,6 +77,17 @@ with sqlite3.connect(Path(source).as_uri() + '?mode=ro', uri=True) as origin, sq
     if copy.execute('PRAGMA integrity_check').fetchone()[0] != 'ok' or copy.execute('PRAGMA foreign_key_check').fetchall():
         raise RuntimeError('Invalid test database')
 `, source, database], { stdio: 'pipe' })
+  execFileSync(process.execPath, [
+    path.join(root, 'node_modules/prisma/build/index.js'),
+    'migrate',
+    'deploy',
+    '--schema',
+    path.join(root, 'prisma/schema.prisma'),
+  ], {
+    cwd: root,
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+    stdio: 'inherit',
+  })
   db = new PrismaClient({ datasources: { db: { url: databaseUrl } } })
   const connections = await db.$queryRaw<Array<{ name: string; file: string }>>`PRAGMA database_list`
   if (connections.find(c => c.name === 'main')?.file !== database)
@@ -104,7 +115,15 @@ with sqlite3.connect(Path(source).as_uri() + '?mode=ro', uri=True) as origin, sq
     server = spawn(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'),
       'dev', '--webpack', project, '--hostname', '127.0.0.1', '--port', String(port)], {
       cwd: project, detached: true,
-      env: { ...process.env, DATABASE_URL: databaseUrl, NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'development' },
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl,
+        MANTIS_CONFIG_DIR: path.join(workspace, 'config'),
+        NEXT_TELEMETRY_DISABLED: '1',
+        NODE_ENV: 'development',
+        RATING_TOKEN: '',
+        VERCEL: '',
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     server.stdout!.pipe(serverLog, { end: false })

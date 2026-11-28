@@ -6,15 +6,17 @@ import { tiers, ratingMatches } from './rating'
 import { redirect } from 'next/navigation'
 import { TEMPORARY_UDE_CONFLICT } from './ude-id'
 import { toRatingPlayerPayload } from './player-profile'
+import { getRatingToken, saveRatingToken } from './rating-config'
 
 export async function publishRating(id: string, form: FormData) {
   await requireStaff()
   let message = 'Risultati pubblicati.'
+  let tokenRejected = false
   try {
     const url = process.env.RATING_SERVICE_URL
-    const token = process.env.RATING_TOKEN
-    if (!url || !token)
-      throw Error('Configurare URL e credenziale della classifica.')
+    const token = await getRatingToken()
+    if (!url) throw Error('Configurare l’URL della classifica.')
+    if (!token) throw Error('Configurare il token della classifica.')
     const body = await prisma.$transaction(async (tx) => {
       const t = await tx.tournament.findUniqueOrThrow({
         where: { id },
@@ -101,7 +103,11 @@ export async function publishRating(id: string, form: FormData) {
         )
       }
       if (!res.ok) {
-        if ([401, 403, 422].includes(res.status))
+        if ([401, 403].includes(res.status)) {
+          tokenRejected = true
+          throw Error('Token della classifica non accettato.')
+        }
+        if (res.status === 422)
           await prisma.tournament.updateMany({
             where: { id, ratingPending: body },
             data: { ratingPending: null, ratingConflict: null },
@@ -130,7 +136,37 @@ export async function publishRating(id: string, form: FormData) {
   } catch (e) {
     message = e instanceof Error ? e.message : 'Invio non riuscito'
   }
+  if (tokenRejected) {
+    redirect('/tournaments/' + id + '?status=rating-token-rejected')
+  }
   redirect(
     '/tournaments/' + id + '?status=rating-' + encodeURIComponent(message),
   )
+}
+
+export async function saveRatingTokenAction(token: string) {
+  await requireStaff()
+  const normalizedToken = token.trim()
+  if (!normalizedToken) {
+    return { ok: false as const, message: 'Inserire un token valido.' }
+  }
+  if (normalizedToken.length > 512) {
+    return { ok: false as const, message: 'Il token supera la lunghezza massima consentita.' }
+  }
+  if (process.env.VERCEL) {
+    return {
+      ok: false as const,
+      message: 'Il token deve essere configurato dall’amministratore del server.',
+    }
+  }
+
+  try {
+    await saveRatingToken(normalizedToken)
+    return { ok: true as const }
+  } catch {
+    return {
+      ok: false as const,
+      message: 'Impossibile salvare il token. Verificare i permessi della cartella di configurazione.',
+    }
+  }
 }
