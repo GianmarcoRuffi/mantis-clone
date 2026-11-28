@@ -1,6 +1,7 @@
 import { requireStaff } from '@/lib/access'
 import { createPlayer } from '@/lib/actions'
 import { INVALID_UDE_ID_MESSAGE, OFFICIAL_UDE_ID_PATTERN, OPTIONAL_UDE_ID_HINT } from '@/lib/ude-id'
+import { PlayerProfileFields } from '@/components/player-profile-fields'
 
 export default async function NewPlayerPage({ searchParams: searchParamsPromise }: { searchParams?: Promise<{ status?: string }> }) {
   const searchParams = await searchParamsPromise
@@ -46,6 +47,12 @@ export default async function NewPlayerPage({ searchParams: searchParamsPromise 
             <p role="alert" className="mt-1 text-sm text-red-700">{INVALID_UDE_ID_MESSAGE}</p>
           )}
         </div>
+
+        {searchParams?.status === 'invalid-player-profile' && (
+          <p role="alert" className="text-sm text-red-700">Verifica la data di nascita e i dati anagrafici selezionati.</p>
+        )}
+
+        <PlayerProfileFields defaultOpen />
 
         <div className="pt-4 flex gap-4">
           <button

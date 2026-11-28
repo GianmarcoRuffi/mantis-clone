@@ -1,0 +1,49 @@
+# Riferimenti di parità Mantis legacy → 2.0
+
+Questo dossier raccoglie schermate, flussi e copertura per la replica delle operazioni del programma Windows dentro Mantis 2.0. Le immagini sono catture dell'app legacy, non mockup: nome e righe giocatore sono oscurati dove comparivano. Usare i controlli e la sequenza del legacy come riferimento funzionale; mantenere componenti, navigazione e stile del gestionale web.
+
+## Schermate
+
+| File | Vista legacy | Evidenza utile |
+|---|---|---|
+| [01-enrollment.png](screenshots/01-enrollment.png) | Iscrizione e ricerca | Inserimento rapido, ID temporaneo, ricerca globale, filtro iscritti, stampa e disposizione giocatori. |
+| [02-tournament-workspace.png](screenshots/02-tournament-workspace.png) | Operazioni del turno | Elenco per tavolo o giocatore, risultati, drop, correzioni, riparazione abbinamenti e playoff. |
+| [03-standings.png](screenshots/03-standings.png) | Classifica | Posizione, giocatore, VP e spareggi T1/T2/T3; l'identità del giocatore è oscurata. |
+| [04-pairings.png](screenshots/04-pairings.png) | Abbinamenti | Tavolo, giocatori e risultato; dati dei giocatori oscurati. |
+| [05-timer.png](screenshots/05-timer.png) | Timer | Aggiunta torneo, elenco timer e accesso alle opzioni. |
+| [06-documents.png](screenshots/06-documents.png) | Documenti | Categoria, selezione documento, anteprima e stampa. |
+| [07-player-profile.png](screenshots/07-player-profile.png) | Dati giocatore | ID, stato locale, anagrafica, indirizzo, nascita, sesso, telefoni ed email; i campi erano vuoti nella cattura. |
+| [08-archive.png](screenshots/08-archive.png) | Archivio | Tornei chiusi, visualizzazione, riapertura, rimozione dall'elenco e filtro per tutti i chiusi. |
+| [09-new-tournament.png](screenshots/09-new-tournament.png) | Nuovo torneo | Dati ufficiali, località, organizzatore, arbitri, gioco/formato, abbinamenti, data e ora. |
+| [10-tournament-advanced.png](screenshots/10-tournament-advanced.png) | Opzioni avanzate | Fasce d'età, squadre, Hobby League, fazioni, partecipazione e obiettivi. |
+| [11-timer-options.png](screenshots/11-timer-options.png) | Configurazione timer | Gioco, durata del turno e avvisi programmati. |
+| [12-tournament-defaults.png](screenshots/12-tournament-defaults.png) | Default torneo | Gioco, nome, organizzatore, capo arbitro, località, formato e abbinamenti. |
+| [13-other-options.png](screenshots/13-other-options.png) | Altre opzioni | Preferenza per marcare i giocatori Pro. |
+| [14-player-history.png](screenshots/14-player-history.png) | Storico incontri | Selezione del giocatore, elenco partite, stampa e chiusura. |
+| [15-draft-manager.png](screenshots/15-draft-manager.png) | Gestione tavoli draft | Pod, ripristino, stampa, spostamento giocatore e salvataggio; elenco giocatori oscurato. |
+| [16-penalty-precondition.png](screenshots/16-penalty-precondition.png) | Precondizione penalità | Il torneo deve avere almeno un arbitro configurato prima di registrare penalità. |
+
+## Copertura nel 2.0
+
+| Funzione legacy | Stato nel 2.0 | Punti di ingresso / gap |
+|---|---|---|
+| Anagrafica essenziale e ID UDE | Presente | `src/app/players/`, `src/lib/actions.ts`; appena estesa con dati locali nel form e nello schema. |
+| Ricerca/iscrizione torneo e creazione rapida | Parziale | Dettaglio torneo e `PlayerPicker`; manca la ricerca globale per CAP e assegnazione posti del legacy. |
+| Impostazione torneo | Parziale | `src/app/tournaments/new/`, tipi gioco/formato/Swiss o eliminazione/turni; mancano località, dati UDE organizzatore/arbitri e parte delle opzioni avanzate. |
+| Turni, risultati, ripristino e classifica | Presente con differenze UI | `src/components/tournament-workspace.tsx`, `src/lib/actions.ts`, `src/lib/standings.ts`; non copiare la palette desktop. |
+| Modifica manuale e riparazione abbinamenti | Presente | `src/lib/manual-pairing.ts`, `src/lib/swiss-pairing.ts`; confrontare stati e vincoli nei riferimenti. |
+| Playoff / eliminazione | Parziale | Top 8 e singola eliminazione presenti; regole legacy di esclusione Top X e gestione draft non equivalgono a questi flussi. |
+| Archivio / riapertura / checkpoint | Presente | Lista tornei, chiusura/riapertura e snapshot esistenti. |
+| Storico incontri stampabile | Parziale | La cronologia esiste nei dati e nella vista torneo, ma manca la ricerca dedicata per giocatore e la stampa separata. |
+| Profilo esteso giocatore | Implementato in questo ramo | Nuovi campi locali nelle viste create/modifica/iscrizione rapida; il payload remoto usa una proiezione esplicita di nome, cognome e ID consentito. |
+| Timer e avvisi configurabili | Mancante | Nessun modello o schermata timer nel 2.0. |
+| Libreria documenti e stampa | Mancante | I PDF esistenti sono per abbinamenti/classifiche, non il catalogo di documenti del legacy. |
+| Tavoli draft / pod / penalità | Mancante | Nessun modello o flusso dedicato; penalità richiede arbitro del torneo. |
+| Assegnazione/casualità tavoli, export/import HTML/XML/file | Mancante | Non confondere la pubblicazione della classifica generale con export locale dei turni. |
+
+## Flusso di design suggerito
+
+La vista operativa del torneo deve mantenere un contesto persistente (nome, stato e round selezionato), con sezioni per iscritti, turno, classifica e storico. Dentro il turno, tenere tabella e azione sul match vicine; rendere chiaro se si sta inserendo un risultato corrente o correggendo uno storico, se il torneo è chiuso e quali azioni sono bloccate. Le conferme di chiusura, annullamento, rimozione, import e ripristino devono esplicitare l'effetto sui dati.
+
+Usare tabelle compatte a larghezza adattiva, barre di azioni coerenti con quelle già presenti nel workspace 2.0, stati vuoti con un passo successivo utile e dialog accessibili per operazioni di supporto. Per strumenti secondari partire da pannelli autonomi raggiungibili dal contesto del torneo, senza appesantire la schermata di inserimento risultati.
+

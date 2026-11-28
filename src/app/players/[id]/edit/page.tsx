@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import { updatePlayer } from '@/lib/actions'
 import { prisma } from '@/lib/db'
 import { INVALID_UDE_ID_MESSAGE, isOfficialUdeId, isTemporaryUdeId, OFFICIAL_UDE_ID_PATTERN, OPTIONAL_UDE_ID_HINT } from '@/lib/ude-id'
+import { PlayerProfileFields } from '@/components/player-profile-fields'
 
 export default async function EditPlayerPage({
   params: paramsPromise,
@@ -75,6 +76,12 @@ export default async function EditPlayerPage({
             <p role="alert" className="mt-1 text-sm text-red-700">{INVALID_UDE_ID_MESSAGE}</p>
           )}
         </div>
+
+        {searchParams?.status === 'invalid-player-profile' && (
+          <p role="alert" className="text-sm text-red-700">Verifica la data di nascita e i dati anagrafici selezionati.</p>
+        )}
+
+        <PlayerProfileFields profile={player} defaultOpen />
 
         <div className="flex gap-4 pt-4">
           <button

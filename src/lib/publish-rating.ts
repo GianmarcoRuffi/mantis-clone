@@ -4,7 +4,8 @@ import { requireStaff } from './access'
 import { prisma } from './db'
 import { tiers, ratingMatches } from './rating'
 import { redirect } from 'next/navigation'
-import { isCircuitUdeId, isOfficialUdeId, TEMPORARY_UDE_CONFLICT } from './ude-id'
+import { TEMPORARY_UDE_CONFLICT } from './ude-id'
+import { toRatingPlayerPayload } from './player-profile'
 
 export async function publishRating(id: string, form: FormData) {
   await requireStaff()
@@ -48,14 +49,7 @@ export async function publishRating(id: string, form: FormData) {
       if (!Object.hasOwn(tiers, tier) || !t.enrollments.length)
         throw Error('Verificare categoria e iscritti.')
       const date = tournamentDate(String(form.get('date')))
-      const players = t.enrollments.map(({ player: p }) => ({
-        local: p.id,
-        name: `${p.lastName} ${p.firstName}`,
-        official: isOfficialUdeId(p.udeId || '') ? p.udeId : null,
-        // Keep the v1 payload shape for existing receipts.
-        link: '',
-        ...(isCircuitUdeId(p.udeId) ? { temporary: p.udeId.toUpperCase() } : {}),
-      }))
+      const players = t.enrollments.map(({ player }) => toRatingPlayerPayload(player))
       const matches = ratingMatches(t.matches, t.playoffMatches)
       const payload = {
         version: 1,

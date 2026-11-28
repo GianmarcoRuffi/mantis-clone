@@ -27,6 +27,7 @@ import { generatePairingPlan } from './swiss-pairing'
 import { calculateStandings } from './standings'
 import { isValidManualPairingDraft, manualPairingFingerprint, parseManualPairingDraft } from './manual-pairing'
 import { isOfficialUdeId } from './ude-id'
+import { parsePlayerProfile } from './player-profile'
 
 async function hasTop8(tx: Prisma.TransactionClient, tournamentId: string) {
   return (await tx.playoffSeed.count({ where: { tournamentId } })) > 0
@@ -308,9 +309,14 @@ export async function createAndEnrollPlayer(formData: FormData) {
   const firstName = formData.get('firstName')?.toString().trim()
   const lastName = formData.get('lastName')?.toString().trim()
   const udeId = formData.get('udeId')?.toString().trim() ?? ''
+  const profile = parsePlayerProfile(formData)
 
   if (!tournamentId || !firstName || !lastName) {
     return
+  }
+
+  if (!profile.ok) {
+    redirect(tournamentPathWithParams(tournamentId, { tab: 'players', status: 'invalid-player-profile' }))
   }
 
   if (udeId && !isOfficialUdeId(udeId)) {
@@ -322,7 +328,7 @@ export async function createAndEnrollPlayer(formData: FormData) {
       where: { id: tournamentId, progress: TOURN_PROGRESS.ACTIVE, currentRound: 0 },
       data: {
         enrollments: {
-          create: { player: { create: { firstName, lastName, udeId: udeId || null } } },
+          create: { player: { create: { firstName, lastName, udeId: udeId || null, ...profile.data } } },
         },
       },
     }), prisma.tournamentRoundRecovery.deleteMany({ where: { tournamentId } })])
@@ -971,13 +977,16 @@ export async function createPlayer(formData: FormData) {
   const firstName = formData.get('firstName')?.toString().trim()
   const lastName = formData.get('lastName')?.toString().trim()
   const udeId = formData.get('udeId')?.toString().trim() ?? ''
+  const profile = parsePlayerProfile(formData)
 
   if (!firstName || !lastName) {
     return
   }
 
+  if (!profile.ok) redirect('/players/new?status=invalid-player-profile')
+
   if (udeId && !isOfficialUdeId(udeId)) redirect('/players/new?status=invalid-ude-id')
-  await prisma.player.create({ data: { firstName, lastName, udeId: udeId || null } })
+  await prisma.player.create({ data: { firstName, lastName, udeId: udeId || null, ...profile.data } })
   revalidatePath('/players')
   redirect('/players')
 }
@@ -988,15 +997,18 @@ export async function updatePlayer(formData: FormData) {
   const firstName = formData.get('firstName')?.toString().trim()
   const lastName = formData.get('lastName')?.toString().trim()
   const submittedId = formData.get('udeId')?.toString().trim() ?? ''
+  const profile = parsePlayerProfile(formData)
 
   if (!playerId || !firstName || !lastName) {
     return
   }
 
+  if (!profile.ok) redirect(`/players/${encodeURIComponent(playerId)}/edit?status=invalid-player-profile`)
+
   const existingIdOnly = Boolean(submittedId) && !isOfficialUdeId(submittedId)
   const { count } = await prisma.player.updateMany({
     where: { id: playerId, udeId: existingIdOnly ? submittedId : undefined },
-    data: { firstName, lastName, udeId: submittedId || null },
+    data: { firstName, lastName, udeId: submittedId || null, ...profile.data },
   })
 
   if (!count && existingIdOnly) redirect(`/players/${encodeURIComponent(playerId)}/edit?status=invalid-ude-id`)

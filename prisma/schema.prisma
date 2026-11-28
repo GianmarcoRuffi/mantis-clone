@@ -14,6 +14,18 @@ model Player {
   udeId       String?
   /// Original temporary code used to match players on reimport.
   legacyUdeId String?
+  isLocal        Boolean   @default(false)
+  address        String?
+  city           String?
+  state          String?
+  postalCode     String?
+  country        String?
+  dateOfBirth    DateTime?
+  gender         String?
+  primaryPhone   String?
+  secondaryPhone String?
+  primaryEmail   String?
+  secondaryEmail String?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   enrollments Enrollment[]
