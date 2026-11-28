@@ -40,6 +40,49 @@ test("launcher uses a WebView2 window instead of a browser or tray", () => {
   );
 });
 
+test("launcher opens ranking popups in a restricted in-app WebView2 child", () => {
+  assert.match(
+    launcher,
+    /HandleRankingNewWindow/,
+    "launcher must handle the main WebView2 new-window request",
+  );
+  assert.match(
+    launcher,
+    /GetDeferral\(\)/,
+    "launcher must defer ranking popup creation",
+  );
+  assert.match(
+    launcher,
+    /e\.NewWindow\s*=\s*ranking\.CoreWebView2/,
+    "launcher must assign the child WebView2 to the popup request",
+  );
+  assert.match(
+    launcher,
+    /new RankingWindow\(environment,\s*rankingOrigin\)/,
+    "RankingWindow must receive the shared environment and validated origin",
+  );
+  assert.match(
+    launcher,
+    /destination\.Scheme,\s*"https"/,
+    "child navigation must require HTTPS",
+  );
+  assert.match(
+    launcher,
+    /NewWindowRequested[\s\S]*e\.Handled\s*=\s*true/,
+    "child popups must remain blocked",
+  );
+  assert.doesNotMatch(
+    launcher,
+    /Process\.Start|UseShellExecute\s*=\s*true/,
+    "ranking links must not launch a system browser",
+  );
+  assert.match(
+    launcher,
+    /MANTIS_RATING_ORIGIN/,
+    "launcher must consume the validated origin handoff",
+  );
+});
+
 test("launcher closes the server before exiting", () => {
   assert.match(launcher, /FormClosing/, "launcher must handle FormClosing");
   assert.match(

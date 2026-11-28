@@ -3,6 +3,7 @@
 La versione desktop di Mantis 2.0 deve rispettare solo questi requisiti di rilascio:
 
 - L'app si apre in una finestra nativa WinForms con WebView2 integrato.
+- Il pulsante Classifica generale apre una finestra WebView2 separata dentro Mantis; la navigazione figlia resta limitata all'origine HTTPS configurata e i popup o collegamenti esterni non consentiti vengono bloccati senza browser di sistema.
 - Il server Next resta nascosto e attivo solo mentre la finestra e aperta.
 - La chiusura con X arresta launcher e server in modo ordinato.
 - Il runtime Evergreen WebView2 viene installato silenziosamente se manca.

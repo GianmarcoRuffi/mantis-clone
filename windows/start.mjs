@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { prepareDatabase } from './database.mjs'
+import { parseRatingOrigin } from './rating-url.mjs'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const app = path.join(root, 'app')
@@ -35,6 +36,14 @@ async function start() {
     for (const key of ['RATING_SERVICE_URL', 'RATING_TOKEN']) {
       if (typeof settings?.[key] === 'string') process.env[key] = settings[key]
     }
+  }
+  try {
+    const ratingUrl =
+      process.env.RATING_SERVICE_URL ||
+      'https://mantis-classifica.mantis-circuito.workers.dev'
+    console.log('MANTIS_RATING_ORIGIN ' + parseRatingOrigin(ratingUrl))
+  } catch (error) {
+    console.error('MANTIS_RATING_URL_INVALID ' + error.message)
   }
   process.env.DATABASE_URL = await prepareDatabase({
     database: path.join(profile, 'data', 'mantis.db'),

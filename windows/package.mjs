@@ -232,7 +232,7 @@ export function stage() {
   }
   for (const entry of ["schema.prisma", "migrations"])
     copy(path.join(root, "prisma", entry), path.join(payload, "prisma", entry));
-  for (const name of ["database.mjs", "start.mjs"])
+  for (const name of ["database.mjs", "rating-url.mjs", "start.mjs"])
     copy(path.join(root, "windows", name), path.join(payload, name));
   copyPrismaTool("prisma");
   const schemaEngine = path.join(

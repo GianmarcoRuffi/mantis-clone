@@ -48,6 +48,8 @@ internal sealed class DesktopWindow : Form {
     readonly string logPath;
     readonly object logLock = new object();
     volatile string url, failure;
+    CoreWebView2Environment environment;
+    string rankingOrigin;
     bool closing, disposed;
     DateTime stopRequested;
 
@@ -96,14 +98,41 @@ internal sealed class DesktopWindow : Form {
         try {
             string userData = Path.Combine(profile, "webview2");
             Directory.CreateDirectory(userData);
-            var environment = await CoreWebView2Environment.CreateAsync(null, userData, null);
+            environment = await CoreWebView2Environment.CreateAsync(null, userData, null);
             await webView.EnsureCoreWebView2Async(environment);
-            webView.CoreWebView2.NewWindowRequested += (s, e) => e.Handled = true;
+            webView.CoreWebView2.NewWindowRequested += HandleRankingNewWindow;
             webView.CoreWebView2.NavigationStarting += NavigationStarting;
         } catch (Exception error) {
             Output("MANTIS_ERROR " + error.Message);
             failure = error.Message;
             ShowFailure("WebView2 non disponibile: " + error.Message);
+        }
+    }
+
+    async void HandleRankingNewWindow(object sender, CoreWebView2NewWindowRequestedEventArgs e) {
+        var deferral = e.GetDeferral();
+        try {
+            Uri destination;
+            if (rankingOrigin == null ||
+                !Uri.TryCreate(e.Uri, UriKind.Absolute, out destination) ||
+                !String.Equals(destination.Scheme, "https", StringComparison.OrdinalIgnoreCase) ||
+                destination.UserInfo.Length != 0 ||
+                !String.Equals(destination.GetLeftPart(UriPartial.Authority), rankingOrigin, StringComparison.OrdinalIgnoreCase)) {
+                e.Handled = true;
+                return;
+            }
+
+            var ranking = new RankingWindow(environment, rankingOrigin);
+            ranking.Owner = this;
+            await ranking.OpenAsync(destination.AbsoluteUri);
+            ranking.Show();
+            e.NewWindow = ranking.CoreWebView2;
+            e.Handled = true;
+        } catch (Exception error) {
+            e.Handled = true;
+            Output("MANTIS_RATING_POPUP_ERROR " + error.Message);
+        } finally {
+            deferral.Complete();
         }
     }
 
@@ -119,6 +148,17 @@ internal sealed class DesktopWindow : Form {
     void Output(string line) {
         if (line == null) return;
         lock (logLock) File.AppendAllText(logPath, line + Environment.NewLine, Encoding.UTF8);
+        const string ratingPrefix = "MANTIS_RATING_ORIGIN ";
+        if (line.StartsWith(ratingPrefix, StringComparison.Ordinal)) {
+            Uri value;
+            string candidate = line.Substring(ratingPrefix.Length);
+            if (Uri.TryCreate(candidate, UriKind.Absolute, out value) &&
+                String.Equals(value.Scheme, "https", StringComparison.OrdinalIgnoreCase) &&
+                value.UserInfo.Length == 0 &&
+                String.Equals(value.GetLeftPart(UriPartial.Authority), candidate, StringComparison.OrdinalIgnoreCase)) {
+                rankingOrigin = value.GetLeftPart(UriPartial.Authority);
+            }
+        }
         const string prefix = "MANTIS_READY ";
         if (line.StartsWith(prefix, StringComparison.Ordinal)) {
             Uri value;
@@ -201,6 +241,49 @@ internal sealed class DesktopWindow : Form {
             }
             server.Dispose();
         }
+        base.Dispose(disposing);
+    }
+}
+
+internal sealed class RankingWindow : Form {
+    readonly WebView2 webView = new WebView2();
+    readonly CoreWebView2Environment environment;
+    readonly string rankingOrigin;
+
+    internal CoreWebView2 CoreWebView2 { get { return webView.CoreWebView2; } }
+
+    internal RankingWindow(CoreWebView2Environment environment, string rankingOrigin) {
+        this.environment = environment;
+        this.rankingOrigin = rankingOrigin;
+        Text = "Classifica generale";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Width = 1180;
+        Height = 760;
+        StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new Size(800, 600);
+        Controls.Add(webView);
+        webView.Dock = DockStyle.Fill;
+    }
+
+    internal async Task OpenAsync(string url) {
+        await webView.EnsureCoreWebView2Async(environment);
+        webView.CoreWebView2.NewWindowRequested += (sender, e) => e.Handled = true;
+        webView.CoreWebView2.NavigationStarting += RankingNavigationStarting;
+        webView.CoreWebView2.Navigate(url);
+    }
+
+    void RankingNavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e) {
+        Uri destination;
+        if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out destination) ||
+            !String.Equals(destination.Scheme, "https", StringComparison.OrdinalIgnoreCase) ||
+            destination.UserInfo.Length != 0 ||
+            !String.Equals(destination.GetLeftPart(UriPartial.Authority), rankingOrigin, StringComparison.OrdinalIgnoreCase)) {
+            e.Cancel = true;
+        }
+    }
+
+    protected override void Dispose(bool disposing) {
+        if (disposing) webView.Dispose();
         base.Dispose(disposing);
     }
 }

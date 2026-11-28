@@ -5,6 +5,7 @@ Mantis 2.0 è l’applicazione web locale, basata su Next.js e SQLite, con Prism
 ## Mantis su Windows
 
 Su Windows 10 (versione 2004 o successiva) e Windows 11 a 64 bit (Intel/AMD), apri **Mantis-2.0-Setup-x64.exe** e avvia **Mantis 2.0** dal menu Start o dal desktop. Nella pagina delle attività di installazione puoi scegliere separatamente le due icone. Il collegamento nel menu Start è selezionato per default; l’icona sul desktop no. Il gestore si apre in una finestra desktop dedicata senza terminale o browser esterno. Il server Next resta locale e nascosto finché la finestra è aperta.
+Il pulsante **Classifica generale** apre una finestra separata dentro Mantis. La finestra della classifica resta limitata all’origine HTTPS configurata o pubblica; ogni nuovo popup e navigazione esterna non consentita vengono bloccati, senza aprire il browser di sistema.
 
 Il primo avvio crea un archivio vuoto. Puoi riaprire la finestra tramite la scorciatoia selezionata nell’installer. Chiudi Mantis usando la X della finestra: il launcher arresta anche il server locale e non lascia processi in esecuzione. Per aggiornare, chiudi Mantis e apri il nuovo setup con lo stesso account Windows.
 
