@@ -12,7 +12,11 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
   const browser = await chromium.launch({ headless: process.env.MANTIS_LEGACY_HEADLESS === '1' })
   const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } })
   const page = await context.newPage()
-  page.on('dialog', dialog => dialog.accept())
+  const nativeDialogs: string[] = []
+  page.on('dialog', async dialog => {
+    nativeDialogs.push(dialog.type())
+    await dialog.accept()
+  })
   page.setDefaultTimeout(30_000)
   page.setDefaultNavigationTimeout(90_000)
   const browserErrors: string[] = []
@@ -32,9 +36,13 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
   }
   async function action(target: Page, trigger: () => Promise<unknown>) {
     await target.getByText('Salvataggio…', { exact: true }).waitFor({ state: 'detached' })
-    const [response] = await Promise.all([
-      target.waitForResponse(r => r.request().method() === 'POST' && r.url().startsWith(baseUrl)), trigger(),
-    ])
+    const responsePromise = target.waitForResponse(
+      r => r.request().method() === 'POST' && r.url().startsWith(baseUrl),
+    )
+    await trigger()
+    const confirmButton = target.getByRole('button', { name: 'Conferma', exact: true })
+    if (await confirmButton.count()) await confirmButton.click()
+    const response = await responsePromise
     assert.ok(response.ok() || response.status() === 303, `Server action HTTP ${response.status()}`)
     await response.finished()
     await target.waitForLoadState('networkidle')
@@ -232,6 +240,74 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       'The document gained horizontal overflow at a narrow viewport')
     await page.setViewportSize({ width: 1440, height: 1100 })
+    const confirmPlayer = await db.player.create({ data: {
+      firstName: 'Dialog', lastName: 'Confirmation',
+    } })
+    nativeDialogs.length = 0
+    try {
+      await visit(`${baseUrl}/players`)
+      const deleteForm = page.locator('form').filter({
+        has: page.locator(`input[name="playerId"][value="${confirmPlayer.id}"]`),
+      })
+      assert.equal(await deleteForm.count(), 1, 'Player delete form is present')
+      const deleteButton = deleteForm.getByRole('button', { name: 'Elimina', exact: true })
+      await deleteButton.click()
+      const confirmation = page.getByRole('dialog')
+      assert.equal(await confirmation.count(), 1, 'Confirmation uses a Mantis dialog')
+      assert.deepEqual(nativeDialogs, [], 'Confirmation does not use a browser popup')
+      await confirmation.getByRole('button', { name: 'Annulla', exact: true }).click()
+      assert.equal(await db.player.count({ where: { id: confirmPlayer.id } }), 1,
+        'Cancel leaves the player unchanged')
+      await deleteButton.click()
+      await action(page, () => confirmation.getByRole('button', { name: 'Conferma', exact: true }).click())
+      assert.equal(await db.player.count({ where: { id: confirmPlayer.id } }), 0,
+        'Confirm deletes the player exactly once')
+    } finally {
+      await db.player.deleteMany({ where: { id: confirmPlayer.id } })
+    }
+    const validationPosts: string[] = []
+    const trackValidationPost = (request: import('playwright').Request) => {
+      if (request.method() === 'POST' && request.url().startsWith(baseUrl)) {
+        validationPosts.push(request.url())
+      }
+    }
+    page.on('request', trackValidationPost)
+    try {
+      await visit(`${baseUrl}/players/new`)
+      const newPlayerForm = page.locator('form').filter({
+        has: page.getByRole('button', { name: 'Salva', exact: true }),
+      })
+      nativeDialogs.length = 0
+      await newPlayerForm.getByRole('button', { name: 'Salva', exact: true }).click()
+      let validationDialog = page.getByRole('dialog')
+      assert.equal(await validationDialog.count(), 1, 'Required validation uses one Mantis dialog')
+      assert.match(await validationDialog.innerText(), /Nome/)
+      assert.match(await validationDialog.innerText(), /obbligatorio/i)
+      assert.deepEqual(nativeDialogs, [], 'Required validation does not use a browser popup')
+      assert.deepEqual(validationPosts, [], 'Required validation does not submit the form')
+      await validationDialog.getByRole('button', { name: 'Chiudi', exact: true }).click()
+      assert.equal(await page.locator('[name="firstName"]').evaluate(
+        element => element === document.activeElement,
+      ), true, 'Closing required validation returns focus to the first invalid field')
+
+      await page.locator('[name="firstName"]').fill('Ada')
+      await page.locator('[name="lastName"]').fill('Lovelace')
+      await page.locator('[name="udeId"]').fill('invalid')
+      validationPosts.length = 0
+      await newPlayerForm.getByRole('button', { name: 'Salva', exact: true }).click()
+      validationDialog = page.getByRole('dialog')
+      assert.equal(await validationDialog.count(), 1, 'Pattern validation uses one Mantis dialog')
+      assert.match(await validationDialog.innerText(), /UDE/i)
+      assert.match(await validationDialog.innerText(), /formato|valido|valida/i)
+      assert.deepEqual(nativeDialogs, [], 'Pattern validation does not use a browser popup')
+      assert.deepEqual(validationPosts, [], 'Pattern validation does not submit the form')
+      await validationDialog.getByRole('button', { name: 'Chiudi', exact: true }).click()
+      assert.equal(await page.locator('[name="udeId"]').evaluate(
+        element => element === document.activeElement,
+      ), true, 'Closing pattern validation returns focus to the invalid UDE field')
+    } finally {
+      page.off('request', trackValidationPost)
+    }
     await visit(`${smokeUrl}?status=invalid-tournament-metadata`)
     const metadataError = page.getByRole('status').filter({
       hasText: "Controlla la località, l'organizzatore e l'elenco degli arbitri.",
