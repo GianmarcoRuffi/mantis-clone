@@ -224,6 +224,14 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
     const smoke = await db.tournament.create({ data: { name: 'UI regression', roundCount: 2,
       enrollments: { create: smokePlayers.map(playerId => ({ playerId })) } } })
     const smokeUrl = `${baseUrl}/tournaments/${smoke.id}`
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await visit(smokeUrl)
+    const mainBox = await page.locator('main').boundingBox()
+    assert.ok(mainBox && mainBox.width >= 1800, `Wide main width was ${mainBox?.width ?? 0}px`)
+    await page.setViewportSize({ width: 900, height: 720 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      'The document gained horizontal overflow at a narrow viewport')
+    await page.setViewportSize({ width: 1440, height: 1100 })
     await visit(`${smokeUrl}?status=invalid-tournament-metadata`)
     const metadataError = page.getByRole('status').filter({
       hasText: "Controlla la località, l'organizzatore e l'elenco degli arbitri.",

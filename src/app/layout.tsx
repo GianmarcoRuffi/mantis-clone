@@ -24,7 +24,7 @@ export default async function RootLayout({
     <html lang="it">
       <body className="font-sans">
         <nav className="bg-mantis-500 text-mantis-950 p-4 shadow-md">
-          <div className="container mx-auto flex flex-wrap justify-between items-center gap-3">
+          <div className="w-full max-w-[1920px] mx-auto flex flex-wrap justify-between items-center gap-3">
             <Link href="/" className="flex items-center gap-2 text-xl font-bold">
               <Image src="/mantis.ico" alt="" width={32} height={32} unoptimized />
               Mantis 2.0
@@ -52,7 +52,7 @@ export default async function RootLayout({
             </div>
           </div>
         </nav>
-        <main className="container mx-auto min-w-0 p-4 sm:p-8">{children}</main>
+        <main className="w-full max-w-[1920px] mx-auto min-w-0 p-4 sm:p-8">{children}</main>
       </body>
     </html>
   )

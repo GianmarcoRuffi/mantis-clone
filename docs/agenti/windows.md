@@ -8,6 +8,7 @@ La versione desktop di Mantis 2.0 deve rispettare solo questi requisiti di rilas
 - La chiusura con X arresta launcher e server in modo ordinato.
 - Il runtime Evergreen WebView2 viene installato silenziosamente se manca.
 - L'installer crea due scorciatoie indipendenti: Desktop e menu Start.
+- Quando la finestra desktop viene massimizzata, la navigazione e il contenuto principale espandono il proprio contenitore fino a 1920 px restando centrati; lo scorrimento delle tabelle resta contenuto nelle rispettive regioni.
 - Il rilascio passa solo se le VM Windows 10 e Windows 11 restituiscono PASS.
 - L'evidenza del rilascio deve includere SHA-256 e dimensione dell'installer.
 
