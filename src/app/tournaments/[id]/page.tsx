@@ -19,6 +19,7 @@ import {
   reopenTournament,
   restoreLatestCheckpoint,
   restorePlayer,
+  updateTournamentMetadata,
   undoLastRound,
 } from '@/lib/actions'
 import { MATCH_RESULT, TOURN_PROGRESS } from '@/lib/constants'
@@ -32,6 +33,7 @@ import { TournamentRatingFields } from '@/components/tournament-rating-fields'
 import { manualPairingFingerprint } from '@/lib/manual-pairing'
 import { INVALID_UDE_ID_MESSAGE, OFFICIAL_UDE_ID_PATTERN, OPTIONAL_UDE_ID_HINT } from '@/lib/ude-id'
 import { PlayerProfileFields } from '@/components/player-profile-fields'
+import { TournamentMetadataFields } from '@/components/tournament-metadata-fields'
 
 function tournamentStatusMessage(status?: string) {
   switch (status) {
@@ -56,6 +58,13 @@ function tournamentStatusMessage(status?: string) {
       return { text: INVALID_UDE_ID_MESSAGE }
     case 'invalid-player-profile':
       return { text: 'Verifica la data di nascita e i dati anagrafici selezionati.' }
+    case 'invalid-tournament-metadata':
+      return { text: "Controlla la località, l'organizzatore e l'elenco degli arbitri." }
+    case 'tournament-metadata-updated':
+      return {
+        className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+        text: 'Dati dell’evento aggiornati.',
+      }
     case 'enrollment-removed':
       return {
         className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
@@ -354,6 +363,26 @@ export default async function TournamentDetailPage({
           </div>
         </details>
       </header>
+      <details className="rounded border border-gray-200 bg-white p-3">
+        <summary className="cursor-pointer font-semibold text-gray-900">
+          Dati dell&apos;evento
+        </summary>
+        <form
+          action={updateTournamentMetadata.bind(null, t.id)}
+          className="mt-3 space-y-3"
+        >
+          <TournamentMetadataFields
+            metadata={{
+              location: t.location,
+              organizer: t.organizer,
+              referees: t.referees,
+            }}
+          />
+          <button className="rounded bg-mantis-700 px-4 py-2 text-sm font-medium text-white hover:bg-mantis-800">
+            Salva dati evento
+          </button>
+        </form>
+      </details>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-2">
         <nav aria-label="Schede torneo" className="flex flex-wrap items-center gap-x-1 gap-y-2">
           <Link
@@ -456,7 +485,8 @@ export default async function TournamentDetailPage({
           message={statusText}
           tone={[
             'round-incomplete', 'round-stale', 'round-repaired', 'manual-pairing-stale',
-            'manual-pairing-invalid', 'player-already-enrolled', 'manual-pairing-cancelled', 'invalid-ude-id', 'enrollment-closed',
+            'manual-pairing-invalid', 'player-already-enrolled', 'manual-pairing-cancelled',
+            'invalid-ude-id', 'invalid-tournament-metadata', 'enrollment-closed',
           ].includes(searchParams?.status ?? '') ? 'warning' : 'success'}
         />
       )}

@@ -28,14 +28,14 @@ Questo dossier raccoglie schermate, flussi e copertura per la replica delle oper
 | Funzione legacy | Stato nel 2.0 | Punti di ingresso / gap |
 |---|---|---|
 | Anagrafica essenziale e ID UDE | Presente | `src/app/players/`, `src/lib/actions.ts`; appena estesa con dati locali nel form e nello schema. |
-| Ricerca/iscrizione torneo e creazione rapida | Parziale | Dettaglio torneo e `PlayerPicker`; manca la ricerca globale per CAP e assegnazione posti del legacy. |
-| Impostazione torneo | Parziale | `src/app/tournaments/new/`, tipi gioco/formato/Swiss o eliminazione/turni; mancano località, dati UDE organizzatore/arbitri e parte delle opzioni avanzate. |
+| Ricerca/iscrizione torneo e creazione rapida | Parziale | Dettaglio torneo e `PlayerPicker`; mancano ricerca globale per CAP, stampa roster e assegnazione posti/tavoli. |
+| Impostazione torneo | Parziale | `src/app/tournaments/new/` e i dati evento nel dettaglio; località, organizzatore e arbitri sono salvabili. Mancano dati/abilitazione UDE ufficiali e parte delle opzioni avanzate. |
 | Turni, risultati, ripristino e classifica | Presente con differenze UI | `src/components/tournament-workspace.tsx`, `src/lib/actions.ts`, `src/lib/standings.ts`; non copiare la palette desktop. |
 | Modifica manuale e riparazione abbinamenti | Presente | `src/lib/manual-pairing.ts`, `src/lib/swiss-pairing.ts`; confrontare stati e vincoli nei riferimenti. |
 | Playoff / eliminazione | Parziale | Top 8 e singola eliminazione presenti; regole legacy di esclusione Top X e gestione draft non equivalgono a questi flussi. |
 | Archivio / riapertura / checkpoint | Presente | Lista tornei, chiusura/riapertura e snapshot esistenti. |
 | Storico incontri stampabile | Parziale | La cronologia esiste nei dati e nella vista torneo, ma manca la ricerca dedicata per giocatore e la stampa separata. |
-| Profilo esteso giocatore | Implementato in questo ramo | Nuovi campi locali nelle viste create/modifica/iscrizione rapida; il payload remoto usa una proiezione esplicita di nome, cognome e ID consentito. |
+| Profilo esteso giocatore e metadati evento | Implementato in questo ramo | Profilo personale locale e metadati torneo; `src/lib/publish-rating.ts` mantiene una proiezione remota esplicita, senza dati personali o metadati evento. |
 | Timer e avvisi configurabili | Mancante | Nessun modello o schermata timer nel 2.0. |
 | Libreria documenti e stampa | Mancante | I PDF esistenti sono per abbinamenti/classifiche, non il catalogo di documenti del legacy. |
 | Tavoli draft / pod / penalità | Mancante | Nessun modello o flusso dedicato; penalità richiede arbitro del torneo. |

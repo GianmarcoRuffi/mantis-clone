@@ -141,7 +141,7 @@ with sqlite3.connect(Path(source).as_uri() + '?mode=ro', uri=True) as origin, sq
 
 main().catch(error => {
   checks.push({ tournament: '*', round: 0, layer: 'ui-runner', status: 'FAIL', differences: [], detail: String(error) })
-  console.error(String(error))
+  console.error(error)
 }).finally(async () => {
   await cleanup()
   for (const [file, before] of Array.from(sourceFingerprints)) {

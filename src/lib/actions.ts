@@ -28,6 +28,7 @@ import { calculateStandings } from './standings'
 import { isValidManualPairingDraft, manualPairingFingerprint, parseManualPairingDraft } from './manual-pairing'
 import { isOfficialUdeId } from './ude-id'
 import { parsePlayerProfile } from './player-profile'
+import { parseTournamentMetadata } from './tournament-metadata'
 
 async function hasTop8(tx: Prisma.TransactionClient, tournamentId: string) {
   return (await tx.playoffSeed.count({ where: { tournamentId } })) > 0
@@ -1169,10 +1170,18 @@ export async function createTournament(formData: FormData) {
   const format = formData.get('format') as string
   const gameId = parseInt(formData.get('gameId') as string)
   const roundCount = parseInt(formData.get('roundCount') as string)
+  const metadata = parseTournamentMetadata({
+    location: formData.get('location'),
+    organizer: formData.get('organizer'),
+    referees: formData.get('referees'),
+  })
+
+  if (!metadata.ok) redirect('/tournaments/new?status=invalid-metadata')
 
   const t = await prisma.tournament.create({
     data: {
       name, type, format, gameId,
+      ...metadata.value,
       ratingTier: String(formData.get('ratingTier') || 'Local'),
       date: tournamentDate(String(formData.get('playedAt') || todayInItaly())),
       roundCount: Number.isSafeInteger(roundCount) && roundCount > 0 ? roundCount : 4,
@@ -1181,6 +1190,26 @@ export async function createTournament(formData: FormData) {
   })
 
   redirect('/tournaments/' + t.id)
+}
+
+export async function updateTournamentMetadata(tournamentId: string, formData: FormData) {
+  await requireStaff()
+  const metadata = parseTournamentMetadata({
+    location: formData.get('location'),
+    organizer: formData.get('organizer'),
+    referees: formData.get('referees'),
+  })
+
+  if (!metadata.ok) {
+    redirect(tournamentPathWithParams(tournamentId, { status: 'invalid-tournament-metadata' }))
+  }
+
+  await prisma.tournament.update({
+    where: { id: tournamentId },
+    data: metadata.value,
+  })
+  revalidatePath(tournamentPath(tournamentId))
+  redirect(tournamentPathWithParams(tournamentId, { status: 'tournament-metadata-updated' }))
 }
 
 export async function deleteTournament(tournamentId: string) {

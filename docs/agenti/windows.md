@@ -12,6 +12,8 @@ La versione desktop di Mantis 2.0 deve rispettare solo questi requisiti di rilas
 
 Il payload deve includere l'installer Evergreen Standalone x64 di WebView2, non il bootstrapper dipendente dalla rete, e `schema-engine-windows.exe` per le migrazioni Prisma offline. Il builder verifica entrambi prima di creare l'installer; `node --test windows/test-desktop-static.mjs` copre queste garanzie.
 
+Il builder copia nel payload l'intera cartella `prisma/migrations`. Dopo aver integrato una nuova migrazione nel branch `windows-distribution`, rigenerare l'installer ed eseguire il workflow Windows: la release resta bloccata finché le VM Windows 10 e Windows 11 non restituiscono PASS e non sono registrati hash e dimensione del nuovo pacchetto.
+
 ## Evidenza richiesta
 
 | Campo         | Descrizione                                  |

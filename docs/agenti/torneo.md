@@ -7,6 +7,7 @@ La pagina di dettaglio collega i componenti alle server action. Per seguire un c
 | Punti e spareggi Swiss | [standings.ts](../../src/lib/standings.ts) | `npm run test:standings` |
 | Abbinamenti automatici o manuali | [swiss-pairing.ts](../../src/lib/swiss-pairing.ts), [manual-pairing.ts](../../src/lib/manual-pairing.ts) | `npm run test:rules`. Per la parità col sorteggio originale vedi la [verifica decompilata](../LEGACY-DECOMPILATION.md#verifica-riproducibile) |
 | Annullamento, riapertura o recupero round | Cerca l’azione in `actions.ts`, poi segui [tournament-snapshots.ts](../../src/lib/tournament-snapshots.ts) | Riproduci modifica e ripristino su `npm run dev:test` con database di prova preparato |
+| Metadati evento | [tournament-metadata.ts](../../src/lib/tournament-metadata.ts), [TournamentMetadataFields](../../src/components/tournament-metadata-fields.tsx), `updateTournamentMetadata` in [actions.ts](../../src/lib/actions.ts) | `node --import tsx --test tests/tournament-metadata.test.ts`; le migrazioni SQLite e PostgreSQL aggiungono campi nullable |
 | Top 8 | Cerca `generateTop8` e `savePlayoffResult` in `actions.ts` | `npm run test:rules` |
 | PDF degli abbinamenti | [Endpoint PDF](../../src/app/tournaments/%5Bid%5D/pdf/route.ts), [impaginazione](../../src/lib/tournament-pdf.ts) | Scarica i PDF del turno e della fase Top 8. La tabella compatta riporta tavolo e giocatori, con BYE dove assegnato |
 

@@ -27,11 +27,13 @@ Usare il [catalogo screenshot](README.md#schermate) per iscrizione, workspace to
 - Inserimento e modifica dal registro giocatori e creazione rapida durante l'iscrizione al torneo.
 - Validazione server della data civile e del valore sesso; campi vuoti persistiti come `NULL`.
 - Payload della classifica remota resta selettivo: nome, cognome e identificatori già previsti, senza campi personali.
+- Metadati evento locali (località, organizzatore, arbitri uno per riga) inseribili alla creazione e modificabili nel dettaglio; esclusi dalla classifica pubblica.
 
 ## Tranche successive
 
-1. Metadati evento e roster: località/organizzatore/arbitri e stampa/disposizione tavoli.
-2. Navigazione storico incontri e filtri classifica/allineamento delle azioni del round.
-3. Timer con configurazione e avvisi; catalogo documenti e stampa.
-4. Gestione pod/draft, penalità con precondizione arbitro, tavolo casuale e assegnazione tavoli.
-5. Import/export file torneo e output HTML/XML con validazione e anteprima.
+1. Roster: ricerca globale per CAP, stampa elenco e disposizione/assegnazione tavoli.
+2. Dati UDE ufficiali del torneo, ulteriori opzioni avanzate e valori predefiniti.
+3. Navigazione storico incontri e filtri classifica/allineamento delle azioni del round.
+4. Timer con configurazione e avvisi; catalogo documenti e stampa.
+5. Gestione pod/draft, penalità con precondizione arbitro e tavolo casuale.
+6. Import/export file torneo e output HTML/XML con validazione e anteprima.

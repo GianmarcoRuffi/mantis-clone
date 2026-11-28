@@ -31,12 +31,14 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
     assert.ok(response?.ok(), `HTTP failure: ${url}`)
   }
   async function action(target: Page, trigger: () => Promise<unknown>) {
+    await target.getByText('Salvataggio…', { exact: true }).waitFor({ state: 'detached' })
     const [response] = await Promise.all([
       target.waitForResponse(r => r.request().method() === 'POST' && r.url().startsWith(baseUrl)), trigger(),
     ])
     assert.ok(response.ok() || response.status() === 303, `Server action HTTP ${response.status()}`)
     await response.finished()
     await target.waitForLoadState('networkidle')
+    await target.getByText('Salvataggio…', { exact: true }).waitFor({ state: 'detached' })
   }
   const formFor = (name: string, target = page): Locator => target.locator('form').filter({
     has: target.getByRole('button', { name, exact: true }),
@@ -222,10 +224,17 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
     const smoke = await db.tournament.create({ data: { name: 'UI regression', roundCount: 2,
       enrollments: { create: smokePlayers.map(playerId => ({ playerId })) } } })
     const smokeUrl = `${baseUrl}/tournaments/${smoke.id}`
+    await visit(`${smokeUrl}?status=invalid-tournament-metadata`)
+    const metadataError = page.getByRole('status').filter({
+      hasText: "Controlla la località, l'organizzatore e l'elenco degli arbitri.",
+    })
+    assert.match(await metadataError.getAttribute('class') ?? '', /bg-amber-50/)
+    add('*', 0, 'invalid-tournament-metadata-toast', [])
     await visit(smokeUrl)
     await action(page, () => page.getByRole('button', { name: 'Abbina round 1', exact: true }).click())
     assert.equal(await page.getByRole('button', { name: 'Abbina round 2', exact: true }).isDisabled(), true)
     assert.equal(await page.getByRole('button', { name: 'Chiudi Torneo', exact: true }).isDisabled(), true)
+    const actionsMenu = page.locator('details').filter({ hasText: 'Altre azioni' })
     const staleTab = await context.newPage()
     try {
       await visit(smokeUrl, staleTab)
@@ -237,7 +246,7 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
       await action(staleTab, () => staleTab.getByRole('button', { name: 'Salva ed esci', exact: true }).click())
       await staleTab.waitForURL(url => url.searchParams.get('status') === 'manual-pairing-stale')
       assert.deepEqual(await db.match.findMany({ where: { tournamentId: smoke.id } }), beforeStale)
-      if (await page.locator('details').getAttribute('open') === null) await page.getByText('Altre azioni', { exact: true }).click()
+      if (await actionsMenu.getAttribute('open') === null) await page.getByText('Altre azioni', { exact: true }).click()
       await action(page, () => page.getByRole('button', { name: 'Annulla ultima azione', exact: true }).click())
       assert.equal((await db.match.findUniqueOrThrow({ where: { id: first.id } })).result, 'PENDING')
       await visit(smokeUrl)
@@ -251,7 +260,7 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
       await action(page, () => page.locator(`input[name=winnerId][value="${table.player1Id}"]`).click())
       const savedRound = await db.match.findMany({ where: { tournamentId: smoke.id }, orderBy: { id: 'asc' } })
       assert.equal(savedRound.find(match => match.id === table.id)?.result, 'P1_WIN')
-      if (await page.locator('details').getAttribute('open') === null) await page.getByText('Altre azioni', { exact: true }).click()
+      if (await actionsMenu.getAttribute('open') === null) await page.getByText('Altre azioni', { exact: true }).click()
       await action(page, () => page.getByRole('button', { name: 'Annulla ultimo round', exact: true }).click())
       assert.equal((await db.tournament.findUniqueOrThrow({ where: { id: smoke.id } })).currentRound, 0)
       assert.equal(await db.match.count({ where: { tournamentId: smoke.id } }), 0)

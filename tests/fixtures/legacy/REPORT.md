@@ -1,7 +1,7 @@
 # Esito del confronto — 16 novembre 2026
 
-Aggiornamento 17 novembre: dopo l’allineamento delle regole, il replay completo
-termina con **118 PASS, 0 FAIL, 77 BLOCKED** (export Windows mancanti).
+Aggiornamento 28 novembre: dopo l'allineamento delle regole, il replay completo
+termina con **119 PASS, 0 FAIL, 77 BLOCKED** (export Windows mancanti).
 Il confronto diretto con i metodi C# estratti e le correzioni sono documentati nel
 [rapporto di allineamento](../../../docs/LEGACY-DECOMPILATION.md).
 Le sezioni seguenti conservano la cronologia delle verifiche del 16 novembre.
@@ -13,24 +13,14 @@ nessuna classifica attesa è stata ricavata dal clone.
 ## Verifiche aggiornate
 
 Il replay UI aggiornato completa i tornei 132 e 134 (sette turni, 61 righe
-giocatore-turno), la consultazione dello storico e il riavvio del server.
-Il primo replay completo della nuova interfaccia ha prodotto **117 PASS, 0 FAIL,
-77 BLOCKED**, uscita **2**. I blocchi riguardano esclusivamente l'assenza dei
-riferimenti originali: calcolo, dati salvati e UI risultano coerenti fra loro.
-Un secondo replay sulla UI aggiornata ha completato tutti i sette turni, poi si è
-fermato nei controlli supplementari per un'asserzione del test eseguita prima del
-completamento della navigazione (`ui.md`: 95 PASS, 2 FAIL, 56 BLOCKED). L'attesa
-è stata corretta; un successivo tentativo dei soli controlli ha evidenziato un menu
-aperto che copriva il comando di rigenerazione nel test. Anche questa sequenza è
-stata corretta.
-
-La riesecuzione finale dei soli controlli è **PASS: 5 PASS, 0 FAIL, 0 BLOCKED**,
-uscita **0** ([rapporto controlli](../../../test-results/legacy/ui-controls.md)).
-Verifica bozza superata fra due schede senza sovrascritture, annullamento ultima
-azione, rigenerazione, annullamento round, blocco avanzamento/chiusura con risultati
-mancanti e isolamento dei database. Il riavvio completo con verifica dei sette
-round è stato superato nel primo replay; non è stato ripetuto dopo le sole correzioni
-del test. `ui.md` conserva l'esito del secondo tentativo, non un nuovo PASS completo.
+giocatore-turno), la consultazione dello storico, i controlli supplementari e il
+riavvio del server. L'ultima esecuzione completa ha prodotto **119 PASS, 0 FAIL,
+77 BLOCKED**, uscita **2** ([rapporto](../../../test-results/legacy/ui.md)).
+I blocchi riguardano esclusivamente l'assenza degli export originali XML/HTML
+necessari a certificare la parità; calcolo, dati salvati, UI e controlli interni
+risultano coerenti. Il runner attende il completamento delle azioni UI, distingue il
+menu “Altre azioni” dal pannello dati e verifica che la validazione dei metadati mostri
+un avviso.
 
 La suite usa il comando unico “Abbina round”, verifica la classifica del round
 completato prima dell'avanzamento e quella persistita dopo avanzamento/chiusura.

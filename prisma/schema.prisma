@@ -42,6 +42,9 @@ model Tournament {
   ratingReceipt String?
   id           String       @id @default(cuid())
   name         String
+  location     String?
+  organizer    String?
+  referees     String?
   type         String       @default("SWISS")
   format       String       @default("CONSTRUCTED")
   gameId       Int          @default(1)
