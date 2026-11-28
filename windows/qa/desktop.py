@@ -36,7 +36,13 @@ template = (source / 'Autounattend.xml').read_text()
 for account in ('USER', 'ADMIN'):
     template = template.replace('__' + account + '_PASSWORD__', secrets.token_urlsafe(28))
 Path('Autounattend.xml').write_text(template)
-Path('MantisTest.cmd').write_bytes(b'@echo off\r\nfor %%D in (D E F G H I J) do if exist %%D:\\desktop.ps1 powershell -NoProfile -ExecutionPolicy Bypass -File %%D:\\desktop.ps1\r\n')
+Path('MantisTest.cmd').write_bytes(
+    b"@echo off\r\n"
+    b"for %%D in (D E F G H I J) do if exist %%D:\\desktop.ps1 "
+    b"powershell -NoProfile -ExecutionPolicy Bypass -Command "
+    b"\"Start-Process -FilePath powershell.exe -Verb RunAs -Wait "
+    b"-ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','%%D:\\desktop.ps1')\"\r\n"
+)
 with open('answer.img', 'wb') as target:
     target.truncate(64 * 1024**2)
 run('mkfs.fat', '-n', 'MANTISQA', 'answer.img')

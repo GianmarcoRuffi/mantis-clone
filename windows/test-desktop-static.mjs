@@ -376,6 +376,10 @@ test("Windows VM smoke test uses the synthetic administrator account without bro
     new URL("./qa/Autounattend.xml", import.meta.url),
     "utf8",
   );
+  const vmHarness = readFileSync(
+    new URL("./qa/desktop.py", import.meta.url),
+    "utf8",
+  );
   assert.match(
     guest,
     /IsInRole\(\[Security\.Principal\.WindowsBuiltInRole\]::Administrator\)/,
@@ -395,6 +399,11 @@ test("Windows VM smoke test uses the synthetic administrator account without bro
     unattended,
     /ConsentPromptBehaviorAdmin[\s\S]*?\/d 0/,
     "the disposable VM must auto-approve administrator elevation for unattended installation",
+  );
+  assert.match(
+    vmHarness,
+    /Start-Process -FilePath powershell\.exe -Verb RunAs -Wait[\s\S]*?desktop\.ps1/,
+    "the VM startup harness must launch the smoke test with an elevated token",
   );
   assert.equal(
     (unattended.match(/<RunSynchronous>/g) ?? []).length,
