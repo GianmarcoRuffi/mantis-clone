@@ -140,6 +140,48 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
     assert.equal(await roundCount.evaluate(element =>
       new FormData(element.closest('form')!).getAll('roundCount').length,
     ), 1, 'Automatic mode submits one roundCount value')
+    await page.locator('input[name="name"]').fill('UI timer persistence')
+    await action(page, () => page.getByRole('button', { name: 'Crea', exact: true }).click())
+    await page.waitForURL(url => /^\/tournaments\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith('/new'))
+    const timerTournamentId = new URL(page.url()).pathname.split('/').at(-1)!
+    await page.getByRole('button', { name: 'Play timer', exact: true }).click()
+    await page.waitForURL(url => url.pathname === '/timer')
+    await page.getByText(/Timer torneo:/).waitFor()
+    await visit(`${baseUrl}/tournaments/${timerTournamentId}`)
+    const firstTimerState = await page.evaluate(() =>
+      window.sessionStorage.getItem('mantis.activeTournamentTimer.v1'))
+    await page.getByRole('button', { name: 'Play timer', exact: true }).click()
+    const replacementDialog = page.getByRole('dialog')
+    await replacementDialog.waitFor()
+    await replacementDialog.getByRole('button', { name: 'Annulla', exact: true }).click()
+    const timerStateAfterCancel = await page.evaluate(() =>
+      window.sessionStorage.getItem('mantis.activeTournamentTimer.v1'))
+    assert.equal(timerStateAfterCancel, firstTimerState,
+      'Canceling timer replacement preserves the active timer')
+    await page.evaluate(() => {
+      const key = 'mantis.activeTournamentTimer.v1'
+      const timer = JSON.parse(window.sessionStorage.getItem(key)!)
+      timer.endsAt = Date.now() + 500
+      timer.alarmPlayed = false
+      window.sessionStorage.setItem(key, JSON.stringify(timer))
+    })
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.getByText('Tempo scaduto').waitFor()
+    const expiredState = await page.evaluate(() =>
+      JSON.parse(window.sessionStorage.getItem('mantis.activeTournamentTimer.v1')!)
+    )
+    assert.equal(expiredState.alarmPlayed, true,
+      'The expired timer persists its one-shot gong state')
+    await page.reload({ waitUntil: 'networkidle' })
+    const expiredStateAfterReload = await page.evaluate(() =>
+      JSON.parse(window.sessionStorage.getItem('mantis.activeTournamentTimer.v1')!)
+    )
+    assert.equal(expiredStateAfterReload.alarmPlayed, true,
+      'Reload does not replay the persisted gong')
+    await visit(`${baseUrl}/tournaments`)
+    await page.getByText(/Timer torneo:/).waitFor()
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.getByText(/Timer torneo:/).waitFor()
 
     for (const legacyId of process.env.MANTIS_UI_CONTROLS_ONLY === '1' ? [] : cases) {
       const f = loadFixture(legacyId)

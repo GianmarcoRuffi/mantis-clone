@@ -1,8 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
 import { formatTimerRemaining, getTimerRemainingSeconds } from '@/lib/tournament-timer'
-import { playTimerAlarm } from '@/lib/timer-audio'
+import { useTournamentTimer } from '@/components/tournament-timer-provider'
 
 export function CountdownTimer({
   endsAt,
@@ -13,26 +12,12 @@ export function CountdownTimer({
   initialNow: number
   audioUnavailable: boolean
 }) {
-  const [now, setNow] = useState(initialNow)
-  const [audioError, setAudioError] = useState(
-    audioUnavailable ? 'Audio non disponibile: verifica le impostazioni del browser.' : '',
+  const { activeTimer, now, audioError: providerAudioError } = useTournamentTimer()
+  const sharedTimer = activeTimer?.endsAt === endsAt ? activeTimer : null
+  const remaining = getTimerRemainingSeconds(sharedTimer?.endsAt ?? endsAt, now || initialNow)
+  const audioError = providerAudioError || (
+    audioUnavailable ? 'Audio non disponibile: verifica le impostazioni del browser.' : ''
   )
-  const alarmPlayed = useRef(endsAt <= initialNow)
-  const remaining = getTimerRemainingSeconds(endsAt, now)
-
-  useEffect(() => {
-    setNow(Date.now())
-    const interval = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(interval)
-  }, [])
-
-  useEffect(() => {
-    if (remaining !== 0 || alarmPlayed.current) return
-    alarmPlayed.current = true
-    void playTimerAlarm().catch(() => {
-      setAudioError('Avviso sonoro bloccato. Verifica le impostazioni audio del browser.')
-    })
-  }, [remaining])
 
   return (
     <div className="w-full text-center">

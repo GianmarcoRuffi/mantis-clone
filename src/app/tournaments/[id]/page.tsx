@@ -417,7 +417,7 @@ export default async function TournamentDetailPage({
         <div role="group" aria-label="Azioni torneo e PDF" className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto">
           {selectedRoundMatches.length > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=pairings&round=${selectedRound}`}>Scarica abbinamenti PDF</a>}
           {displayStandingsRound > 0 && <a className="rounded border bg-white px-3 py-1.5 text-sm" href={`/tournaments/${t.id}/pdf?type=standings&round=${selectedRound}`}>Scarica classifica PDF</a>}
-          <TournamentTimerLauncher tournamentId={t.id} />
+          <TournamentTimerLauncher tournamentId={t.id} tournamentName={t.name} />
           {canPublish && (
             <RatingTokenDialog
               formId="publish-tournament-rating"

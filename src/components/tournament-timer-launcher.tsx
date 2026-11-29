@@ -4,13 +4,19 @@ import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { isValidTimerDuration, MAX_TIMER_DURATION_MINUTES } from '@/lib/tournament-timer'
 import { prepareTimerAudio } from '@/lib/timer-audio'
+import { useTournamentTimer } from '@/components/tournament-timer-provider'
+import { useDialog } from '@/components/dialog-provider'
 
 export function TournamentTimerLauncher({
   tournamentId,
+  tournamentName,
 }: {
   tournamentId: string
+  tournamentName: string
 }) {
   const router = useRouter()
+  const { activeTimer, startTimer: startSharedTimer } = useTournamentTimer()
+  const { confirm } = useDialog()
   const [duration, setDuration] = useState('50')
   const [error, setError] = useState('')
 
@@ -29,9 +35,21 @@ export function TournamentTimerLauncher({
       audioUnavailable = true
     }
 
+    if (activeTimer && activeTimer.endsAt > Date.now()) {
+      const confirmed = await confirm({
+        title: 'Sostituire il timer?',
+        message: `Il timer di "${activeTimer.tournamentName}" è ancora attivo. Vuoi sostituirlo?`,
+        confirmLabel: 'Sostituisci',
+        cancelLabel: 'Annulla',
+      })
+      if (!confirmed) return
+    }
+
+    const endsAt = Date.now() + minutes * 60_000
+    startSharedTimer({ tournamentId, tournamentName, endsAt })
     const query = new URLSearchParams({
       tournamentId,
-      endsAt: String(Date.now() + minutes * 60_000),
+      endsAt: String(endsAt),
     })
     if (audioUnavailable) query.set('audioUnavailable', '1')
     router.push(`/timer?${query.toString()}`)

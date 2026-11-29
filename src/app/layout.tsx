@@ -4,6 +4,7 @@ import './globals.css'
 import Link from 'next/link'
 import Image from 'next/image'
 import { DialogProvider } from '@/components/dialog-provider'
+import { TournamentTimerProvider } from '@/components/tournament-timer-provider'
 
 
 
@@ -25,6 +26,7 @@ export default async function RootLayout({
     <html lang="it">
       <body className="font-sans">
         <DialogProvider>
+          <TournamentTimerProvider>
           <nav className="bg-mantis-500 text-mantis-950 p-4 shadow-md">
             <div className="w-full max-w-[1920px] mx-auto flex flex-wrap justify-between items-center gap-3">
               <Link href="/" className="flex items-center gap-2 text-xl font-bold">
@@ -56,6 +58,7 @@ export default async function RootLayout({
             </div>
           </nav>
           <main className="w-full max-w-[1920px] mx-auto min-w-0 p-4 sm:p-8">{children}</main>
+          </TournamentTimerProvider>
         </DialogProvider>
       </body>
     </html>

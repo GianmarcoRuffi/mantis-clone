@@ -22,21 +22,28 @@ export async function playTimerAlarm() {
   if (context.state === 'suspended') {
     await context.resume()
   }
+  const master = context.createGain()
+  master.gain.setValueAtTime(0.0001, context.currentTime)
+  master.gain.exponentialRampToValueAtTime(0.22, context.currentTime + 0.035)
+  master.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 1.2)
+  master.connect(context.destination)
 
-  const oscillator = context.createOscillator()
-  const gain = context.createGain()
-  oscillator.type = 'sine'
-  oscillator.frequency.value = 880
-  gain.gain.setValueAtTime(0.0001, context.currentTime)
-  gain.gain.exponentialRampToValueAtTime(0.25, context.currentTime + 0.03)
-  gain.gain.setValueAtTime(0.25, context.currentTime + 0.35)
-  gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.8)
-  oscillator.connect(gain)
-  gain.connect(context.destination)
-  oscillator.onended = () => {
-    timerAudioContext = null
-    void context.close()
+  for (const [frequency, offset] of [[880, 0], [1320, 0.08], [1760, 0.16]]) {
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+    oscillator.type = 'sine'
+    oscillator.frequency.value = frequency
+    gain.gain.setValueAtTime(offset === 0 ? 1 : 0.65, context.currentTime + offset)
+    oscillator.connect(gain)
+    gain.connect(master)
+    oscillator.start(context.currentTime + offset)
+    oscillator.stop(context.currentTime + 1.21)
   }
-  oscillator.start()
-  oscillator.stop(context.currentTime + 0.81)
+  const oscillatorCount = 3
+  window.setTimeout(() => {
+    if (timerAudioContext === context && oscillatorCount > 0) {
+      timerAudioContext = null
+      void context.close()
+    }
+  }, 1250)
 }
