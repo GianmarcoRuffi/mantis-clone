@@ -485,7 +485,7 @@ test("installer targets all users and keeps directory and progress pages availab
 test("Windows distribution workflow runs desktop QA after package and promotes the tested installer only afterward", () => {
   const workflow = readFileSync(
     new URL(
-      "../../.github/workflows/windows-distribution.yml",
+      "../.github/workflows/windows-distribution.yml",
       import.meta.url,
     ),
     "utf8",

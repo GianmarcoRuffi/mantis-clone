@@ -1,0 +1,100 @@
+name: Installer Windows
+on:
+  push:
+    branches: [windows-distribution]
+  workflow_dispatch:
+    inputs:
+      installer_run:
+        description: "Run di origine per ripetere soltanto il collaudo desktop dell’installer già compilato"
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    if: ${{ !inputs.installer_run }}
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: mantis-clone
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+      - run: npm ci --no-audit --no-fund
+      - run: npm run package:windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidato-per-collaudo
+          path: mantis-clone/build/windows/Mantis-2.0-Setup-x64.exe
+          retention-days: 1
+  desktop:
+    if: ${{ always() && !cancelled() && (inputs.installer_run || needs.package.result == 'success') }}
+    needs: package
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: Windows-10
+            iso: https://go.microsoft.com/fwlink/p/?LinkID=2195404&clcid=0x409&culture=en-us&country=US
+          - os: Windows-11
+            iso: https://go.microsoft.com/fwlink/?linkid=2289029&clcid=0x409&culture=en-us&country=us
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.installer_run && 'Mantis-2.0-Windows-x64' || 'candidato-per-collaudo' }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.installer_run || github.run_id }}
+          path: ${{ runner.temp }}/media
+      - name: Prepara il supporto di prova
+        working-directory: mantis-clone
+        env:
+          EVALUATION_ISO: ${{ matrix.iso }}
+        run: |
+          # The hosted image includes development SDKs that these disposable guests do not use.
+          sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h "$RUNNER_TEMP"
+          sudo chmod a+rw /dev/kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf swtpm genisoimage mtools dosfstools aria2
+          cd "$RUNNER_TEMP"
+          mkdir -p media/windows
+          mv media/Mantis-2.0-Setup-x64.exe media/setup.exe
+          cp "$GITHUB_WORKSPACE/mantis-clone/windows/test-install.ps1" media/windows/
+          genisoimage -quiet -J -joliet-long -r -iso-level 3 -V MANTISKIT -o kit.iso media
+          aria2c --file-allocation=none -x 8 -s 8 -o os.iso "$EVALUATION_ISO"
+      - name: Collaudo offline su ${{ matrix.os }} x64
+        run: |
+          cd "$RUNNER_TEMP"
+          python3 "$GITHUB_WORKSPACE/mantis-clone/windows/qa/desktop.py" --work guest --os-iso os.iso --kit-iso kit.iso
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: collaudo-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/guest/results.txt
+            ${{ runner.temp }}/guest/screen.ppm
+          if-no-files-found: ignore
+  publish:
+    if: ${{ !cancelled() && !inputs.installer_run && needs.package.result == 'success' && needs.desktop.result == 'success' }}
+    needs:
+      - package
+      - desktop
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidato-per-collaudo
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          path: ${{ runner.temp }}/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mantis-2.0-Windows-x64
+          path: ${{ runner.temp }}/release/Mantis-2.0-Setup-x64.exe
+          if-no-files-found: error
