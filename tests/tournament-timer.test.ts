@@ -4,6 +4,7 @@ import {
   formatTimerRemaining,
   getTimerRemainingSeconds,
   isValidTimerDuration,
+  parseActiveTournamentTimer,
 } from '../src/lib/tournament-timer'
 
 test('countdown uses an absolute deadline and clamps at zero', () => {
@@ -23,5 +24,30 @@ test('timer accepts only whole durations from one minute through four hours', ()
   }
   for (const duration of [0, -1, 1.5, 241, Number.NaN]) {
     assert.equal(isValidTimerDuration(duration), false)
+  }
+})
+
+test('active tournament timer parser accepts exact valid state', () => {
+  const timer = {
+    tournamentId: 'tournament-1',
+    tournamentName: 'Swiss Masters',
+    endsAt: 10_000,
+    alarmPlayed: false,
+  }
+  assert.deepEqual(parseActiveTournamentTimer(JSON.stringify(timer)), timer)
+})
+
+test('active tournament timer parser rejects malformed or incomplete state', () => {
+  for (const value of [
+    null,
+    '{',
+    '[]',
+    JSON.stringify({ tournamentId: '', tournamentName: 'Swiss', endsAt: 10_000, alarmPlayed: false }),
+    JSON.stringify({ tournamentId: 'tournament-1', tournamentName: '', endsAt: 10_000, alarmPlayed: false }),
+    JSON.stringify({ tournamentId: 'tournament-1', tournamentName: 'Swiss', endsAt: 10.5, alarmPlayed: false }),
+    JSON.stringify({ tournamentId: 'tournament-1', tournamentName: 'Swiss', endsAt: 0, alarmPlayed: false }),
+    JSON.stringify({ tournamentId: 'tournament-1', tournamentName: 'Swiss', endsAt: 10_000, alarmPlayed: 'false' }),
+  ]) {
+    assert.equal(parseActiveTournamentTimer(value), null)
   }
 })

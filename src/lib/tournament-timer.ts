@@ -1,5 +1,35 @@
 export const MAX_TIMER_DURATION_MINUTES = 240
 
+export type ActiveTournamentTimer = {
+  tournamentId: string
+  tournamentName: string
+  endsAt: number
+  alarmPlayed: boolean
+}
+
+export function parseActiveTournamentTimer(value: string | null): ActiveTournamentTimer | null {
+  if (!value) return null
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    const record = parsed as Record<string, unknown>
+    const keys = Object.keys(record).sort()
+    if (keys.join(',') !== 'alarmPlayed,endsAt,tournamentId,tournamentName') return null
+    if (typeof record.tournamentId !== 'string' || !record.tournamentId.trim()) return null
+    if (typeof record.tournamentName !== 'string' || !record.tournamentName.trim()) return null
+    if (!Number.isSafeInteger(record.endsAt) || (record.endsAt as number) <= 0) return null
+    if (typeof record.alarmPlayed !== 'boolean') return null
+    return {
+      tournamentId: record.tournamentId,
+      tournamentName: record.tournamentName,
+      endsAt: record.endsAt as number,
+      alarmPlayed: record.alarmPlayed,
+    }
+  } catch {
+    return null
+  }
+}
+
 export function isValidTimerDuration(minutes: number) {
   return Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_TIMER_DURATION_MINUTES
 }
