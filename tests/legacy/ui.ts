@@ -135,11 +135,13 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
     assert.equal(await roundCount.isEnabled(), true,
       'The custom round count becomes enabled in manual mode')
     await roundCount.fill('6')
+    await roundCount.fill('')
     await roundMode.selectOption('AUTO')
     assert.equal(await roundCount.isDisabled(), true)
-    assert.equal(await roundCount.evaluate(element =>
-      new FormData(element.closest('form')!).getAll('roundCount').length,
-    ), 1, 'Automatic mode submits one roundCount value')
+    assert.equal(await roundCount.evaluate(element => {
+      const formData = new FormData(element.closest('form')!)
+      return `${formData.getAll('roundCount').length}:${formData.get('roundCount')}`
+    }), '1:6', 'Automatic mode submits one valid last roundCount value')
     await page.locator('input[name="name"]').fill('UI timer persistence')
     await action(page, () => page.getByRole('button', { name: 'Crea', exact: true }).click())
     await page.waitForURL(url => /^\/tournaments\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith('/new'))

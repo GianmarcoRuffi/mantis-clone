@@ -13,6 +13,10 @@ export function TournamentRoundCountControl({
 }) {
   const [mode, setMode] = useState(initialMode)
   const [roundCount, setRoundCount] = useState(initialRoundCount)
+  function updateRoundCount(value: string) {
+    const next = Number(value)
+    if (Number.isInteger(next) && next >= 1) setRoundCount(next)
+  }
   const control = compact
     ? 'w-20 rounded border p-2'
     : 'mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm'
@@ -41,7 +45,7 @@ export function TournamentRoundCountControl({
             min="1"
             disabled
             value={roundCount}
-            onChange={event => setRoundCount(Number(event.target.value))}
+            onChange={event => updateRoundCount(event.target.value)}
           />
           <input type="hidden" name="roundCount" value={roundCount} />
         </>
@@ -54,7 +58,7 @@ export function TournamentRoundCountControl({
           value={roundCount}
           min="1"
           required
-          onChange={event => setRoundCount(Number(event.target.value))}
+          onChange={event => updateRoundCount(event.target.value)}
         />
       )}
     </div>
