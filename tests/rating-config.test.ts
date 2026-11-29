@@ -3,7 +3,10 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import test from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
+import { TournamentRatingFields } from '../src/components/tournament-rating-fields'
 import { getRatingToken, saveRatingToken } from '../src/lib/rating-config'
 
 function useTemporaryConfigDirectory(t: test.TestContext) {
@@ -134,12 +137,22 @@ test('publication uses the saved tournament category and distinguishes result st
     'utf8',
   )
 
-  assert.match(publish, /const tier = t\.ratingTier/)
-  assert.doesNotMatch(publish, /form\.get\(['"]tier['"]\)/)
+  assert.match(publish, /t\.ratingTier\?\.trim\(\)/)
+  assert.match(publish, /form\.get\(['"]tier['"]\)/)
   assert.match(publish, /rating-success/)
   assert.match(publish, /rating-transmission-error/)
   assert.match(publish, /rating-token-rejected/)
   assert.match(page, /Modifica risultati classifica/)
   assert.match(page, /Risultati pubblicati con successo/)
   assert.match(fields, /type="hidden"/)
+})
+
+test('publication lets legacy tournaments choose a category when none is saved', () => {
+  const markup = renderToStaticMarkup(createElement(TournamentRatingFields, {
+    publication: { tier: null, date: new Date('2024-06-10T00:00:00.000Z') },
+  }))
+
+  assert.match(markup, /<select/)
+  assert.match(markup, /name="tier"/)
+  assert.match(markup, /Seleziona categoria/)
 })

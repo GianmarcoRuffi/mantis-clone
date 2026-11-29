@@ -122,3 +122,40 @@ test('preserves pending payload after 401 or 403 and retries it once with the co
     await prisma.player.delete({ where: { id: player.id } })
   }
 })
+
+test('publishes a finished legacy tournament after selecting its missing category', async () => {
+  const player = await prisma.player.create({
+    data: { firstName: 'Grace', lastName: 'Hopper', udeId: '5678901234' },
+  })
+  const tournament = await prisma.tournament.create({
+    data: {
+      name: 'Legacy tournament without category',
+      gameId: 1,
+      progress: 'FINISHED',
+      enrollments: { create: { playerId: player.id } },
+    },
+  })
+  const requests: string[] = []
+  globalThis.fetch = async (_input, init) => {
+    requests.push(String(init?.body))
+    return new Response(JSON.stringify({ revision: 1 }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })
+  }
+
+  assert.deepEqual(await saveRatingTokenAction('legacy-category-test-token'), { ok: true })
+  const form = new FormData()
+  form.set('tier', 'Local')
+  form.set('date', '2024-06-10')
+  await assert.rejects(publishRating(tournament.id, form), /NEXT_REDIRECT/)
+
+  assert.equal(requests.length, 1)
+  assert.equal(JSON.parse(requests[0]).tier, 'Local')
+  const saved = await prisma.tournament.findUniqueOrThrow({ where: { id: tournament.id } })
+  assert.equal(saved.ratingTier, 'Local')
+
+  await prisma.enrollment.deleteMany({ where: { tournamentId: tournament.id } })
+  await prisma.tournament.delete({ where: { id: tournament.id } })
+  await prisma.player.delete({ where: { id: player.id } })
+})

@@ -48,7 +48,8 @@ export async function publishRating(id: string, form: FormData) {
         await tx.tournament.update({ where: { id }, data: { ratingPending: data, ratingConflict: null } })
         return data
       }
-      const tier = t.ratingTier?.trim() || ''
+      const submittedTier = form.get('tier')
+      const tier = t.ratingTier?.trim() || (typeof submittedTier === 'string' ? submittedTier.trim() : '')
       if (!Object.hasOwn(tiers, tier) || !t.enrollments.length)
         throw Error('Verificare categoria e iscritti.')
       const date = tournamentDate(String(form.get('date')))

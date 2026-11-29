@@ -16,7 +16,7 @@ export function TournamentRatingFields({ publication }: TournamentRatingFieldsPr
     <div className="grid min-w-0 max-w-xl gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:gap-4">
       <div className="min-w-0 space-y-1.5">
         <label htmlFor={categoryName} className="block text-sm font-medium text-slate-700">Categoria</label>
-        {publication ? (
+        {publication?.tier ? (
           <>
             <input type="hidden" name="tier" value={publication.tier || ''} />
             <p id={categoryName} className="flex h-11 items-center rounded-md border border-slate-300 bg-slate-50 px-3 text-slate-700">
@@ -28,9 +28,10 @@ export function TournamentRatingFields({ publication }: TournamentRatingFieldsPr
             className={controlClass}
             id={categoryName}
             name={categoryName}
-            defaultValue="Local"
+            defaultValue={publication ? '' : 'Local'}
             required
           >
+            {publication && <option value="" disabled>Seleziona categoria</option>}
             {Object.entries(tiers).map(([name, k]) => (
               <option key={name} value={name}>{name}</option>
             ))}
