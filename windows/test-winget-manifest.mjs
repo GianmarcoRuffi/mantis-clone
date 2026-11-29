@@ -2,16 +2,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-const manifestDir = new URL('../winget/manifests/2.0.3/', import.meta.url)
+const manifestDir = new URL('../winget/manifests/2.0.4/', import.meta.url)
 const read = name => readFileSync(new URL(name, manifestDir), 'utf8')
 const version = read('GianmarcoRuffi.Mantis.yaml')
 const installer = read('GianmarcoRuffi.Mantis.installer.yaml')
 const locale = read('GianmarcoRuffi.Mantis.locale.it-IT.yaml')
 
-test('WinGet manifests identify the same Mantis 2.0.3 package', () => {
+test('WinGet manifests identify the same Mantis 2.0.4 package', () => {
   for (const manifest of [version, installer, locale]) {
     assert.match(manifest, /^PackageIdentifier:\s*GianmarcoRuffi\.Mantis$/m)
-    assert.match(manifest, /^PackageVersion:\s*2\.0\.3$/m)
+    assert.match(manifest, /^PackageVersion:\s*2\.0\.4$/m)
   }
   assert.match(version, /^DefaultLocale:\s*it-IT$/m)
   assert.match(version, /^ManifestType:\s*version$/m)
@@ -38,13 +38,13 @@ test('WinGet pins the public x64 installer and requires the interactive machine 
     /^\s+SilentWithProgress: \/SILENT \/SUPPRESSMSGBOXES \/NORESTART$/m,
   )
   assert.match(installer, /^\s+- DisplayName:\s*Mantis 2\.0$/m)
-  assert.match(installer, /^\s+DisplayVersion:\s*2\.0\.2$/m)
+  assert.match(installer, /^\s+DisplayVersion:\s*2\.0\.4$/m)
   assert.match(
     installer,
-    /^\s+InstallerUrl:\s*https:\/\/github\.com\/GianmarcoRuffi\/mantis-downloads\/releases\/download\/v2\.0\.3\/Mantis-2\.0-Setup-x64\.exe$/m,
+    /^\s+InstallerUrl:\s*https:\/\/github\.com\/GianmarcoRuffi\/mantis-downloads\/releases\/download\/v2\.0\.4\/Mantis-2\.0-Setup-x64\.exe$/m,
   )
   assert.match(
     installer,
-    /^\s+InstallerSha256:\s*4d0ba464024a5040bcb16ad0a5b53a1621057f128e30ae5ac95c2fe21adc3df0$/im,
+    /^\s+InstallerSha256:\s*b2e35bdfd92b5b7b82aad4c6d1ee4b66d203b6a3ce5539d97759100a48e75310$/im,
   )
 })

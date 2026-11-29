@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+
+PackageIdentifier: GianmarcoRuffi.Mantis
+PackageVersion: 2.0.4
+Platform:
+  - Windows.Desktop
+MinimumOSVersion: 10.0.19041.0
+InstallerType: inno
+InstallerLocale: it-IT
+Scope: machine
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+InstallerSwitches:
+  Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+  SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART
+ElevationRequirement: elevatesSelf
+AppsAndFeaturesEntries:
+  - DisplayName: Mantis 2.0
+    DisplayVersion: 2.0.4
+    InstallerType: inno
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/GianmarcoRuffi/mantis-downloads/releases/download/v2.0.4/Mantis-2.0-Setup-x64.exe
+    InstallerSha256: b2e35bdfd92b5b7b82aad4c6d1ee4b66d203b6a3ce5539d97759100a48e75310
+ManifestType: installer
+ManifestVersion: 1.12.0
