@@ -3,7 +3,7 @@ import { requireStaff } from './access'
 
 import { randomUUID } from 'node:crypto'
 import { todayInItaly, tournamentDate } from './tournament-date'
-import { automaticRounds, eliminationEntrants, eliminationPairings, eliminationRounds } from './tournament-rules'
+import { automaticRounds, eliminationEntrants, eliminationPairings, eliminationRounds, lateEnrollmentAllowed } from './tournament-rules'
 import { Prisma } from '@prisma/client'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -285,21 +285,23 @@ export async function enrollPlayer(formData: FormData) {
   const tournamentId = formData.get('tournamentId')
   if (typeof playerId !== 'string' || !playerId || typeof tournamentId !== 'string' || !tournamentId) return
 
-  let status = 'player-enrolled'
-  try {
-    await prisma.$transaction([
-      prisma.tournament.update({
-        where: { id: tournamentId, progress: 'ACTIVE', currentRound: 0 },
-        data: { enrollments: { create: { playerId } } },
-      }),
-      prisma.tournamentRoundRecovery.deleteMany({ where: { tournamentId } }),
-    ])
-  } catch (error) {
-    if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error
-    if (error.code === 'P2002') status = 'player-already-enrolled'
-    else if (error.code === 'P2025' || error.code === 'P2003') status = 'enrollment-closed'
-    else throw error
-  }
+  const status = await prisma.$transaction(async tx => {
+    const tournament = await getTournamentState(tournamentId, tx)
+    if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE ||
+        (tournament.currentRound !== 0 && !lateEnrollmentAllowed(tournament))) {
+      return 'late-enrollment-closed'
+    }
+    try {
+      await tx.enrollment.create({ data: { tournamentId, playerId } })
+      await tx.tournamentRoundRecovery.deleteMany({ where: { tournamentId } })
+      return 'player-enrolled'
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        return 'player-already-enrolled'
+      }
+      throw error
+    }
+  })
   revalidatePath(tournamentPath(tournamentId))
   redirect(tournamentPathWithParams(tournamentId, { tab: 'players', status }))
 }
@@ -324,23 +326,30 @@ export async function createAndEnrollPlayer(formData: FormData) {
     redirect(tournamentPathWithParams(tournamentId, { tab: 'players', status: 'invalid-ude-id' }))
   }
 
-  try {
-    await prisma.$transaction([prisma.tournament.update({
-      where: { id: tournamentId, progress: TOURN_PROGRESS.ACTIVE, currentRound: 0 },
+  const status = await prisma.$transaction(async tx => {
+    const tournament = await getTournamentState(tournamentId, tx)
+    if (!tournament || tournament.progress !== TOURN_PROGRESS.ACTIVE ||
+        (tournament.currentRound !== 0 && !lateEnrollmentAllowed(tournament))) {
+      return 'late-enrollment-closed'
+    }
+    await tx.enrollment.create({
       data: {
-        enrollments: {
-          create: { player: { create: { firstName, lastName, udeId: udeId || null, ...profile.data } } },
-        },
+        tournament: { connect: { id: tournamentId } },
+        player: { create: { firstName, lastName, udeId: udeId || null, ...profile.data } },
       },
-    }), prisma.tournamentRoundRecovery.deleteMany({ where: { tournamentId } })])
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') redirect(tournamentPathWithParams(tournamentId, { tab: 'players', status: 'enrollment-closed' }))
+    })
+    await tx.tournamentRoundRecovery.deleteMany({ where: { tournamentId } })
+    return 'player-created-enrolled'
+  }).catch(error => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return 'player-already-enrolled'
+    }
     throw error
-  }
+  })
 
   revalidatePath('/players')
   revalidatePath(tournamentPath(tournamentId))
-  redirect(tournamentPathWithParams(tournamentId, { tab: 'players', status: 'player-created-enrolled' }))
+  redirect(tournamentPathWithParams(tournamentId, { tab: 'players', status }))
 }
 
 export async function removeEnrollment(playerId: string, tournamentId: string) {

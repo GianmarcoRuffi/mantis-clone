@@ -59,7 +59,7 @@ function pending(db, migrations) {
   return installed.length < names.length;
 }
 
-export async function prepareDatabase({ database, schema, cli, backups }) {
+export async function prepareDatabase({ database, schema, cli, backups, cache }) {
   mkdirSync(path.dirname(database), { recursive: true });
   const migrations = path.join(path.dirname(schema), "migrations");
   const url = "file:" + database.replaceAll("\\", "/");
@@ -107,6 +107,7 @@ export async function prepareDatabase({ database, schema, cli, backups }) {
           DATABASE_URL: "file:" + target.replaceAll("\\", "/"),
           CHECKPOINT_DISABLE: "1",
           PRISMA_HIDE_UPDATE_MESSAGE: "1",
+          CACHE_DIR: cache,
         },
         stdio: ["ignore", "pipe", "pipe"],
         encoding: "utf8",

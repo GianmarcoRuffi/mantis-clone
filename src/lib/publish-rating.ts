@@ -12,6 +12,7 @@ export async function publishRating(id: string, form: FormData) {
   await requireStaff()
   let message = 'Risultati pubblicati.'
   let tokenRejected = false
+  let status = 'rating-success'
   try {
     const url = process.env.RATING_SERVICE_URL
     const token = await getRatingToken()
@@ -47,7 +48,7 @@ export async function publishRating(id: string, form: FormData) {
         await tx.tournament.update({ where: { id }, data: { ratingPending: data, ratingConflict: null } })
         return data
       }
-      const tier = String(form.get('tier'))
+      const tier = t.ratingTier?.trim() || ''
       if (!Object.hasOwn(tiers, tier) || !t.enrollments.length)
         throw Error('Verificare categoria e iscritti.')
       const date = tournamentDate(String(form.get('date')))
@@ -76,15 +77,20 @@ export async function publishRating(id: string, form: FormData) {
       return data
     })
     if (body) {
-      const res = await fetch(new URL('/tournaments', url), {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer ' + token,
-          'Content-Type': 'application/json',
-        },
-        body,
-        signal: AbortSignal.timeout(20000),
-      })
+      let res: Response
+      try {
+        res = await fetch(new URL('/tournaments', url), {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + token,
+            'Content-Type': 'application/json',
+          },
+          body,
+          signal: AbortSignal.timeout(20000),
+        })
+      } catch {
+        throw Error('Errore di trasmissione verso la classifica.')
+      }
       if (res.status === 409) {
         const { revision } = await res.json()
         if (
@@ -112,7 +118,8 @@ export async function publishRating(id: string, form: FormData) {
             where: { id, ratingPending: body },
             data: { ratingPending: null, ratingConflict: null },
           })
-        if (res.status === 422 && await res.text() === TEMPORARY_UDE_CONFLICT)
+        const responseText = res.status === 422 ? await res.text() : ''
+        if (res.status === 422 && responseText === TEMPORARY_UDE_CONFLICT)
           throw Error('Un UDE temporaneo è già in uso nella classifica. Verifica l’identità del giocatore o assegna un nuovo codice lasciando vuoto il suo campo UDE.')
         throw Error(
           'Invio rifiutato (' +
@@ -135,13 +142,17 @@ export async function publishRating(id: string, form: FormData) {
     }
   } catch (e) {
     message = e instanceof Error ? e.message : 'Invio non riuscito'
+    if (tokenRejected) {
+      status = 'rating-token-rejected'
+    } else if (message.includes('Errore di trasmissione') || message.includes('Invio rifiutato') || message.includes('Ricevuta non valida')) {
+      status = 'rating-transmission-error'
+    } else if (message.includes('versione online')) {
+      status = 'rating-conflict'
+    } else {
+      status = 'rating-payload-error'
+    }
   }
-  if (tokenRejected) {
-    redirect('/tournaments/' + id + '?status=rating-token-rejected')
-  }
-  redirect(
-    '/tournaments/' + id + '?status=rating-' + encodeURIComponent(message),
-  )
+  redirect('/tournaments/' + id + '?status=' + status)
 }
 
 export async function saveRatingTokenAction(token: string) {

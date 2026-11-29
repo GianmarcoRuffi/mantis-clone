@@ -12,6 +12,26 @@ export function eliminationRounds(players: number) {
   return Math.ceil(Math.log2(Math.max(1, players)))
 }
 
+export function lateEnrollmentAllowed(tournament: {
+  type: string
+  progress: string
+  currentRound: number
+  roundCount: number
+  swissFinalized: boolean
+  standings: { roundNumber: number }[]
+  matches: { roundNumber: number }[]
+}) {
+  if (
+    tournament.type !== 'SWISS' ||
+    tournament.progress !== 'ACTIVE' ||
+    tournament.swissFinalized ||
+    tournament.currentRound <= 0 ||
+    tournament.currentRound >= tournament.roundCount
+  ) return false
+  if (!tournament.standings.some(standing => standing.roundNumber === tournament.currentRound)) return false
+  return !tournament.matches.some(match => match.roundNumber === tournament.currentRound + 1)
+}
+
 type EliminationMatch = {
   roundNumber: number
   tableNumber: number | null

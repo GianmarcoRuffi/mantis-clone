@@ -1,11 +1,18 @@
 """Run from mantis-clone with DATABASE_URL_UNPOOLED and PostgreSQL client on PATH."""
+import argparse
 import csv
 import io
 import os
 from pathlib import Path
+import shutil
 import sqlite3
 import subprocess
 from urllib.parse import urlsplit
+
+from legacy_source import resolve_mdb_path
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 def pg_env():
     from urllib.parse import unquote
@@ -14,12 +21,15 @@ def pg_env():
                 PGUSER=unquote(url.username), PGPASSWORD=unquote(url.password),
                 PGDATABASE=url.path.lstrip('/'), PGSSLMODE='require')
 
-def import_players():
-    tools = Path('../.mdbtools-local/extracted').resolve()
+def import_players(mdb_path):
+    tools = ROOT.parent / 'mantis-old/.mdbtools-local/extracted'
     export = tools / 'usr/bin/mdb-export'
-    env = dict(os.environ, LD_LIBRARY_PATH=str(tools / 'usr/lib/x86_64-linux-gnu'))
-    raw = subprocess.check_output([export if export.exists() else 'mdb-export',
-                                   '../Mantis/Mantis.mdb', 'Player'], env=env, text=True)
+    env = dict(os.environ, LD_LIBRARY_PATH=':'.join(str(tools / p) for p in
+        ('usr/lib/x86_64-linux-gnu', 'lib/x86_64-linux-gnu')))
+    binary = export if export.exists() else 'mdb-export'
+    if binary == 'mdb-export' and not shutil.which(binary):
+        raise RuntimeError("mdb-export unavailable; install mdbtools")
+    raw = subprocess.check_output([str(binary), str(mdb_path), 'Player'], env=env, text=True)
     legacy = list(csv.DictReader(io.StringIO(raw)))
     staging = io.StringIO()
     writer = csv.writer(staging)
@@ -49,4 +59,7 @@ COMMIT;
     print(next(line for line in result.stdout.splitlines() if line.startswith('INSERT ')))
 
 if __name__ == '__main__':
-    import_players()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--mdb', type=Path)
+    args = parser.parse_args()
+    import_players(resolve_mdb_path(args.mdb, ROOT))

@@ -21,7 +21,13 @@ Il payload deve includere l'installer Evergreen Standalone x64 di WebView2, non 
 
 La distribuzione WinGet è bloccata dal Microsoft Contributor License Agreement: la proposta iniziale [PR #491997](https://github.com/microsoft/winget-pkgs/pull/491997) è stata chiusa prima dell'accettazione. Dopo il completamento del CLA, inviare un nuovo manifest in `winget/manifests/<versione>` con URL e SHA-256 esatti dell'EXE già pubblicato. Documentare `winget install --id GianmarcoRuffi.Mantis --exact --interactive` come disponibile solo dopo accettazione e indicizzazione. WinGet verifica l'hash prima di avviare l'installer, ma non firma l'EXE e non elimina gli avvisi di SmartScreen o di editore sconosciuto.
 
-Il builder copia nel payload l'intera cartella `prisma/migrations`. Dopo aver integrato una nuova migrazione nel branch `windows-distribution`, rigenerare l'installer ed eseguire il workflow Windows: la release resta bloccata finché le VM Windows 10 e Windows 11 non restituiscono PASS e non sono registrati hash e dimensione del nuovo pacchetto.
+Il builder copia nel payload l'intera cartella `prisma/migrations`. Per una nuova
+release, allineare la versione `package.json`, inviare il tag `vX.Y.Z` corrispondente
+e lasciare che il workflow compili l'installer e lo collaudi su Windows 10 e Windows 11.
+Solo dopo due esiti PASS il workflow crea la release in `GianmarcoRuffi/mantis-downloads`
+con EXE e `SHA256SUMS.txt`. Configurare il secret Actions
+`MANTIS_DOWNLOADS_TOKEN` con `Contents: write` limitato a quel repository. Gli avvii
+manuali/rerun servono solo al QA e non pubblicano release.
 
 ## Token della classifica
 
@@ -36,13 +42,13 @@ nei segreti server; non va inserito nella configurazione desktop.
 
 ## Catalogo iniziale legacy
 
-Per convertire i dati Access prima di pubblicare il catalogo scaricabile, eseguire dalla cartella `mantis-clone`:
+Per convertire i dati Access prima di pubblicare il catalogo scaricabile, eseguire dalla root della repo `mantis-clone`:
 
 ```bash
 npm run catalog:export:mantis -- /percorso/esplicito/mantis-catalog-v1.json
 ```
 
-Il comando usa `../Mantis/Mantis.mdb`, richiede `mdb-export` (pacchetto locale `.mdbtools-local` o `PATH`) e non pubblica né inserisce il JSON nel repository. Controllare l'anteprima d'importazione in un database di prova e verificare i metadati predefiniti segnalati dal comando. Solo dopo il controllo manuale allegare `mantis-catalog-v1.json` a una release di `GianmarcoRuffi/mantis-downloads`.
+Il comando usa per impostazione iniziale `../mantis-old/Mantis/Mantis.mdb`, nell'archivio locale separato; per un altro file impostare `MANTIS_MDB_PATH`. Richiede `mdb-export` (`../mantis-old/.mdbtools-local` o `PATH`), si arresta con un errore esplicito se il MDB manca e non pubblica né inserisce il JSON nel repository. Controllare l'anteprima d'importazione in un database di prova e verificare i metadati predefiniti segnalati dal comando. Solo dopo il controllo manuale allegare `mantis-catalog-v1.json` a una release di `GianmarcoRuffi/mantis-downloads`.
 
 ## Evidenza richiesta
 

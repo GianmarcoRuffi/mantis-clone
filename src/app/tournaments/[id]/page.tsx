@@ -58,6 +58,11 @@ function tournamentStatusMessage(status?: string) {
       }
     case 'enrollment-closed':
       return { text: 'Le iscrizioni al torneo sono chiuse.' }
+    case 'late-enrollment-closed':
+      return {
+        className: 'border-amber-200 bg-amber-50 text-amber-800',
+        text: 'Iscrizione rifiutata: nelle gare Swiss è consentita solo dopo un turno completato e prima della generazione del successivo.',
+      }
     case 'invalid-ude-id':
       return { text: INVALID_UDE_ID_MESSAGE }
     case 'invalid-player-profile':
@@ -431,9 +436,11 @@ export default async function TournamentDetailPage({
                 : 'Confermare la pubblicazione dei risultati?'}
               label={t.ratingConflict != null ? 'Conferma riconciliazione' : t.ratingPending
                 ? 'Riprova invio'
-                : t.ratingRevision
-                  ? 'Invia rettifica alla classifica generale'
-                  : 'Invia risultati torneo alla classifica generale'}
+                : t.ratingReceipt && t.ratingRevision > 0
+                  ? 'Modifica risultati classifica'
+                  : t.ratingRevision
+                    ? 'Invia rettifica alla classifica generale'
+                    : 'Invia risultati torneo alla classifica generale'}
             />
           )}
           {active ? (
@@ -486,9 +493,30 @@ export default async function TournamentDetailPage({
               {t.ratingRevision}
             </p>
           )}
-          {searchParams?.status?.startsWith('rating-') &&
-            searchParams.status !== 'rating-token-rejected' && (
-            <p role="status">{searchParams.status.slice(7)}</p>
+          {searchParams?.status === 'rating-success' && (
+            <p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">
+              Risultati pubblicati con successo.
+            </p>
+          )}
+          {searchParams?.status === 'rating-token-rejected' && (
+            <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-800">
+              Token non valido: verifica o sostituisci il token della classifica.
+            </p>
+          )}
+          {searchParams?.status === 'rating-transmission-error' && (
+            <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-800">
+              Errore di trasmissione: risultati conservati e invio ripetibile.
+            </p>
+          )}
+          {searchParams?.status === 'rating-payload-error' && (
+            <p role="alert" className="rounded bg-amber-50 p-3 text-sm text-amber-800">
+              Invio rifiutato: controlla categoria, dati e ricevuta prima di riprovare.
+            </p>
+          )}
+          {searchParams?.status === 'rating-conflict' && (
+            <p role="alert" className="rounded bg-amber-50 p-3 text-sm text-amber-800">
+              Conflitto di revisione online: verifica i risultati prima della rettifica.
+            </p>
           )}
         </form>
       )}

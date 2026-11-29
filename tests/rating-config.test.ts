@@ -97,3 +97,49 @@ test('rejects empty or oversized tokens without writing or exposing them', async
   )
   assert.deepEqual(readdirSync(directory), [])
 })
+
+test('Gestione dati exposes only a protected token status and never the token value', () => {
+  const page = readFileSync(
+    new URL('../src/app/data/page.tsx', import.meta.url),
+    'utf8',
+  )
+  const manager = readFileSync(
+    new URL('../src/app/data/data-manager.tsx', import.meta.url),
+    'utf8',
+  )
+  const action = readFileSync(
+    new URL('../src/lib/publish-rating.ts', import.meta.url),
+    'utf8',
+  )
+
+  assert.match(page, /await requireStaff\(\)/)
+  assert.match(manager, /tokenConfigured/)
+  assert.match(manager, /type="password"/)
+  assert.doesNotMatch(manager, /RATING_TOKEN/)
+  assert.match(action, /saveRatingTokenAction/)
+  assert.match(action, /await requireStaff\(\)/)
+})
+
+test('publication uses the saved tournament category and distinguishes result states', () => {
+  const publish = readFileSync(
+    new URL('../src/lib/publish-rating.ts', import.meta.url),
+    'utf8',
+  )
+  const page = readFileSync(
+    new URL('../src/app/tournaments/[id]/page.tsx', import.meta.url),
+    'utf8',
+  )
+  const fields = readFileSync(
+    new URL('../src/components/tournament-rating-fields.tsx', import.meta.url),
+    'utf8',
+  )
+
+  assert.match(publish, /const tier = t\.ratingTier/)
+  assert.doesNotMatch(publish, /form\.get\(['"]tier['"]\)/)
+  assert.match(publish, /rating-success/)
+  assert.match(publish, /rating-transmission-error/)
+  assert.match(publish, /rating-token-rejected/)
+  assert.match(page, /Modifica risultati classifica/)
+  assert.match(page, /Risultati pubblicati con successo/)
+  assert.match(fields, /type="hidden"/)
+})

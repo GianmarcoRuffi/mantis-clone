@@ -23,6 +23,7 @@ export function TournamentRoundCountControl({
 
   return (
     <div className={compact ? 'flex flex-wrap items-center gap-2' : 'space-y-2'}>
+      <p className="font-bold">Numero di turni</p>
       <label className={compact ? 'flex items-center gap-2' : 'block'}>
         {!compact && 'Round totali '}
         <select
@@ -37,18 +38,7 @@ export function TournamentRoundCountControl({
         </select>
       </label>
       {mode === 'AUTO' ? (
-        <>
-          <input
-            aria-label="Numero turni personalizzato"
-            className={control}
-            type="number"
-            min="1"
-            disabled
-            value={roundCount}
-            onChange={event => updateRoundCount(event.target.value)}
-          />
-          <input type="hidden" name="roundCount" value={roundCount} />
-        </>
+        <input type="hidden" name="roundCount" value={roundCount} />
       ) : (
         <input
           aria-label="Numero turni personalizzato"

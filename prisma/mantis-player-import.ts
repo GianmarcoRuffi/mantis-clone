@@ -30,14 +30,17 @@ function decodeEscapedValue(value: string) {
 }
 
 function resolveMdbExportBinary(repoRoot: string) {
-  const localBinary = path.resolve(repoRoot, '../.mdbtools-local/extracted/usr/bin/mdb-export')
+  const localBinary = path.resolve(
+    repoRoot,
+    '../mantis-old/.mdbtools-local/extracted/usr/bin/mdb-export'
+  )
   return existsSync(localBinary) ? localBinary : 'mdb-export'
 }
 
 function resolveLibraryPath(repoRoot: string) {
   const libraryPaths = [
-    path.resolve(repoRoot, '../.mdbtools-local/extracted/usr/lib/x86_64-linux-gnu'),
-    path.resolve(repoRoot, '../.mdbtools-local/extracted/lib/x86_64-linux-gnu'),
+    path.resolve(repoRoot, '../mantis-old/.mdbtools-local/extracted/usr/lib/x86_64-linux-gnu'),
+    path.resolve(repoRoot, '../mantis-old/.mdbtools-local/extracted/lib/x86_64-linux-gnu'),
   ].filter((candidate) => existsSync(candidate))
 
   if (libraryPaths.length === 0) {
@@ -50,7 +53,8 @@ function resolveLibraryPath(repoRoot: string) {
 }
 
 export function resolveDefaultMdbPath(repoRoot = process.cwd()) {
-  return path.resolve(repoRoot, '../Mantis/Mantis.mdb')
+  const configuredPath = process.env.MANTIS_MDB_PATH
+  return path.resolve(repoRoot, configuredPath || '../mantis-old/Mantis/Mantis.mdb')
 }
 
 export async function exportMdbTable(

@@ -1,6 +1,7 @@
 # Confronto con il programma originale
 
 Queste fixture contengono **incontri storici**, non classifiche certificate.
+Il database sorgente è nell'archivio locale separato `../mantis-old/Mantis/Mantis.mdb`.
 `132.json`: 10 partecipanti, 4 turni, nessun bye; un partecipante perde quattro incontri.
 `134.json`: 7 partecipanti, 3 turni, un bye per turno. Nessun ritiro nei due casi.
 
@@ -17,8 +18,9 @@ Da `mantis-clone`:
 npm run legacy:prepare
 ```
 
-Richiede `mdb-export` (viene riconosciuta anche l'installazione locale `.mdbtools-local`).
-La lettura di `Mantis/Mantis.mdb` è in sola lettura. L'adattatore controlla iscrizioni,
+Richiede `mdb-export` (viene riconosciuto anche `../mantis-old/.mdbtools-local`).
+La lettura di `../mantis-old/Mantis/Mantis.mdb` è in sola lettura. Passa `--mdb` per
+usare un altro percorso. L'adattatore controlla iscrizioni,
 turni completi, reciprocità, punteggi, posti, tavoli e partecipanti ripetuti; accetta
 esclusivamente il marcatore `BYE` come partecipante esterno alle iscrizioni.
 La corrispondenza tra ID originali e alias `P01…` è in `.legacy-local/*.identities.json`,

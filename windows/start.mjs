@@ -8,6 +8,7 @@ import { parseRatingOrigin } from './rating-url.mjs'
 const root = path.dirname(fileURLToPath(import.meta.url))
 const app = path.join(root, 'app')
 const profile = path.join(process.env.LOCALAPPDATA, 'Mantis 2.0')
+const cache = path.join(profile, 'cache', 'prisma')
 const require = createRequire(path.join(app, 'server.js'))
 let ready = false
 let stopping = false
@@ -26,6 +27,7 @@ async function start() {
   process.env.NODE_ENV = 'production'
   process.env.NEXT_TELEMETRY_DISABLED = '1'
   mkdirSync(profile, { recursive: true })
+  mkdirSync(cache, { recursive: true })
   process.env.MANTIS_CONFIG_DIR = profile
   const config = path.join(profile, 'classifica.json')
   delete process.env.RATING_SERVICE_URL
@@ -51,6 +53,7 @@ async function start() {
     backups: path.join(profile, 'backup'),
     schema: path.join(root, 'prisma', 'schema.prisma'),
     cli: path.join(root, 'tools', 'node_modules', 'prisma', 'build', 'index.js'),
+    cache,
   })
   if (stopping) return process.exit(0)
   // Use the packaged Next configuration just as its standalone server.js does.

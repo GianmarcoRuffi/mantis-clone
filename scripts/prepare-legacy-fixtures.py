@@ -10,6 +10,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from legacy_source import resolve_mdb_path
+
 ROOT = Path(__file__).resolve().parents[1]
 CASES = {"132": (10, 4), "134": (7, 3)}
 
@@ -83,10 +85,11 @@ def adapt(tournament_id, players, matches, database_hash):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mdb", type=Path, default=ROOT.parent / "Mantis/Mantis.mdb")
+    parser.add_argument("--mdb", type=Path)
     parser.add_argument("--output", type=Path, default=ROOT / "tests/fixtures/legacy")
     args = parser.parse_args()
-    local = ROOT.parent / ".mdbtools-local/extracted"
+    args.mdb = resolve_mdb_path(args.mdb, ROOT)
+    local = ROOT.parent / "mantis-old/.mdbtools-local/extracted"
     binary = local / "usr/bin/mdb-export"
     env = os.environ.copy()
     if binary.exists():

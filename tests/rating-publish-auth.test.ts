@@ -73,6 +73,7 @@ test('preserves pending payload after 401 or 403 and retries it once with the co
         name: `Rating authorization ${unauthorizedStatus} test`,
         gameId: 1,
         progress: 'FINISHED',
+        ratingTier: 'Local',
         enrollments: { create: { playerId: player.id } },
       },
     })

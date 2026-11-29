@@ -16,18 +16,26 @@ export function TournamentRatingFields({ publication }: TournamentRatingFieldsPr
     <div className="grid min-w-0 max-w-xl gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:gap-4">
       <div className="min-w-0 space-y-1.5">
         <label htmlFor={categoryName} className="block text-sm font-medium text-slate-700">Categoria</label>
-        <select
-          className={controlClass}
-          id={categoryName}
-          name={categoryName}
-          defaultValue={publication ? publication.tier || '' : 'Local'}
-          required={Boolean(publication)}
-        >
-          {publication && <option value="">Seleziona una categoria</option>}
-          {Object.entries(tiers).map(([name, k]) => (
-            <option key={name} value={name}>{publication ? `${name} · K${k}` : name}</option>
-          ))}
-        </select>
+        {publication ? (
+          <>
+            <input type="hidden" name="tier" value={publication.tier || ''} />
+            <p id={categoryName} className="flex h-11 items-center rounded-md border border-slate-300 bg-slate-50 px-3 text-slate-700">
+              {publication.tier ? `${publication.tier} · K${tiers[publication.tier as keyof typeof tiers]}` : 'Categoria non impostata'}
+            </p>
+          </>
+        ) : (
+          <select
+            className={controlClass}
+            id={categoryName}
+            name={categoryName}
+            defaultValue="Local"
+            required
+          >
+            {Object.entries(tiers).map(([name, k]) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
+        )}
       </div>
       <div className="min-w-0 space-y-1.5">
         <label htmlFor={dateName} className="block text-sm font-medium text-slate-700">Data di gioco</label>

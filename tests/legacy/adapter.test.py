@@ -1,8 +1,13 @@
 import importlib.util
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
-spec = importlib.util.spec_from_file_location("adapter", Path(__file__).resolve().parents[2] / "scripts/prepare-legacy-fixtures.py")
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+spec = importlib.util.spec_from_file_location("adapter", ROOT / "scripts/prepare-legacy-fixtures.py")
 adapter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(adapter)
 
@@ -55,6 +60,21 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(len(byes), 1)
             self.assertIsNone(byes[0]["player2Id"])
             self.assertEqual(byes[0]["winnerId"], byes[0]["player1Id"])
+
+    def test_missing_mdb_fails_with_an_actionable_message(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            missing_mdb = Path(temp_dir) / "missing.mdb"
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/prepare-legacy-fixtures.py"), "--mdb", str(missing_mdb)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MDB legacy non trovato", result.stderr)
+        self.assertIn(str(missing_mdb), result.stderr)
 
 
 if __name__ == "__main__":

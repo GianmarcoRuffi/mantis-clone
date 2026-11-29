@@ -129,19 +129,20 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
     const roundMode = page.locator('select[name="roundCountMode"]')
     const roundCount = page.locator('input[aria-label="Numero turni personalizzato"]')
     assert.equal(await roundMode.inputValue(), 'AUTO')
-    assert.equal(await roundCount.isDisabled(), true,
-      'The custom round count starts disabled in automatic mode')
+    assert.equal(await roundCount.count(), 0,
+      'The custom round count is hidden in automatic mode')
+    assert.equal(await page.locator('input[type="hidden"][name="roundCount"]').inputValue(), '4',
+      'Automatic mode submits the current valid round count')
     await roundMode.selectOption('MANUAL')
+    assert.equal(await roundCount.count(), 1)
     assert.equal(await roundCount.isEnabled(), true,
       'The custom round count becomes enabled in manual mode')
     await roundCount.fill('6')
     await roundCount.fill('')
     await roundMode.selectOption('AUTO')
-    assert.equal(await roundCount.isDisabled(), true)
-    assert.equal(await roundCount.evaluate(element => {
-      const formData = new FormData(element.closest('form')!)
-      return `${formData.getAll('roundCount').length}:${formData.get('roundCount')}`
-    }), '1:6', 'Automatic mode submits one valid last roundCount value')
+    assert.equal(await roundCount.count(), 0)
+    assert.equal(await page.locator('input[type="hidden"][name="roundCount"]').inputValue(), '6',
+      'Automatic mode submits one valid last roundCount value')
     await page.locator('input[name="name"]').fill('UI timer persistence')
     await action(page, () => page.getByRole('button', { name: 'Crea', exact: true }).click())
     await page.waitForURL(url => /^\/tournaments\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith('/new'))
@@ -194,6 +195,7 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
       console.log(`Torneo ${legacyId}: iscrizioni e replay di ${f.rounds.length} turni`)
       await visit(`${baseUrl}/tournaments/new`)
       await page.locator('input[name=name]').fill(`Legacy parity ${legacyId}`)
+      await page.locator('select[name=roundCountMode]').selectOption('MANUAL')
       await page.locator('input[name=roundCount]').fill(String(f.rounds.length))
       await page.locator('select[name=gameId]').selectOption('1')
       await page.locator('select[name=type]').selectOption('SWISS')

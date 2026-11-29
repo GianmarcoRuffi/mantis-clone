@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import {
   formatTimerRemaining,
   getTimerRemainingSeconds,
@@ -50,4 +51,26 @@ test('active tournament timer parser rejects malformed or incomplete state', () 
   ]) {
     assert.equal(parseActiveTournamentTimer(value), null)
   }
+})
+
+test('round count UI shows the bold label and hides the manual field in AUTO mode', () => {
+  const source = readFileSync(
+    new URL('../src/components/tournament-round-count-control.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(source, /Numero di turni/)
+  assert.match(source, /className="font-bold"/)
+  assert.doesNotMatch(source, /disabled\s*$/m)
+  assert.match(source, /mode === 'AUTO'/)
+  assert.match(source, /name="roundCount"/)
+})
+
+test('active tournament timer indicator is placed near the top navbar', () => {
+  const source = readFileSync(
+    new URL('../src/components/tournament-timer-provider.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.doesNotMatch(source, /fixed bottom-/)
+  assert.match(source, /fixed left-4 top-20/)
+  assert.match(source, /pointer-events-none/)
 })

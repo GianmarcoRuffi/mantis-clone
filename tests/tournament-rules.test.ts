@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { automaticRounds, eliminationRounds, eliminationEntrants, eliminationPairings, nextPlayoffPairs, quarterfinalSeeds } from '../src/lib/tournament-rules'
+import { automaticRounds, eliminationRounds, eliminationEntrants, eliminationPairings, lateEnrollmentAllowed, nextPlayoffPairs, quarterfinalSeeds } from '../src/lib/tournament-rules'
 import { generatePairings, generatePairingPlan, type PairingPlayer } from '../src/lib/swiss-pairing'
 
 test('soglie Mantis e tornei di prova', () => {
@@ -134,4 +134,24 @@ test('eliminazione singola: BYE iniziali, soli vincitori e termine dopo la final
     }
     assert.equal(entrants.length, 1)
   }
+})
+
+test('iscrizione tardiva Swiss ammessa solo dopo un turno completato e prima del successivo', () => {
+  const base = {
+    type: 'SWISS',
+    progress: 'ACTIVE',
+    currentRound: 1,
+    roundCount: 4,
+    swissFinalized: false,
+    standings: [{ roundNumber: 1 }],
+    matches: [{ roundNumber: 1, result: 'P1_WIN' }],
+  }
+  assert.equal(lateEnrollmentAllowed(base), true)
+  assert.equal(lateEnrollmentAllowed({ ...base, type: 'SINGLE_ELIM' }), false)
+  assert.equal(lateEnrollmentAllowed({ ...base, progress: 'FINISHED' }), false)
+  assert.equal(lateEnrollmentAllowed({ ...base, currentRound: 0 }), false)
+  assert.equal(lateEnrollmentAllowed({ ...base, standings: [] }), false)
+  assert.equal(lateEnrollmentAllowed({ ...base, matches: [...base.matches, { roundNumber: 2, result: 'P1_WIN' }] }), false)
+  assert.equal(lateEnrollmentAllowed({ ...base, currentRound: 4 }), false)
+  assert.equal(lateEnrollmentAllowed({ ...base, swissFinalized: true }), false)
 })

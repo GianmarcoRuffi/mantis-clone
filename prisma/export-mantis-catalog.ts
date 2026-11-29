@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import { exportLegacyCatalog } from './legacy-catalog-export'
@@ -10,6 +11,10 @@ async function main() {
   }
 
   const sourcePath = resolveDefaultMdbPath()
+  if (!existsSync(sourcePath)) {
+    throw new Error(`MDB non trovato: ${sourcePath}. Imposta MANTIS_MDB_PATH.`)
+  }
+
   const resolvedOutputPath = path.resolve(outputPath)
   await exportLegacyCatalog(sourcePath, resolvedOutputPath)
   console.log(`Catalogo Mantis esportato in ${resolvedOutputPath}`)

@@ -1,11 +1,53 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const launcher = readFileSync(
   new URL("./Launcher.cs", import.meta.url),
   "utf8",
 );
+
+test("release tag validation rejects a tag that differs from package.json", () => {
+  const packageJson = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  const result = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("./validate-release-tag.mjs", import.meta.url))],
+    {
+      cwd: fileURLToPath(new URL("../", import.meta.url)),
+      env: {
+        ...process.env,
+        GITHUB_REF_NAME: `v${packageJson.version}-mismatch`,
+      },
+      encoding: "utf8",
+    },
+  );
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /does not match package version/);
+});
+
+test("release tag validation accepts the package.json version", () => {
+  const packageJson = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  const tag = `v${packageJson.version}`;
+  const result = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("./validate-release-tag.mjs", import.meta.url))],
+    {
+      cwd: fileURLToPath(new URL("../", import.meta.url)),
+      env: { ...process.env, GITHUB_REF_NAME: tag },
+      encoding: "utf8",
+    },
+  );
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), `Validated release tag ${tag}`);
+});
 
 test("launcher uses a WebView2 window instead of a browser or tray", () => {
   assert.match(
@@ -131,6 +173,32 @@ test("Windows database preparation exposes the underlying migration error", () =
     database,
     /encoding:\s*["']utf8["']/,
     "database wrapper must capture migration stdout/stderr",
+  );
+});
+
+test("Windows launcher creates and passes a Prisma cache under LOCALAPPDATA", () => {
+  const launcher = readFileSync(
+    new URL("./start.mjs", import.meta.url),
+    "utf8",
+  );
+  const database = readFileSync(
+    new URL("./database.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    launcher,
+    /cache[^\n]*path\.join\([^\n]*profile[^\n]*["']cache["'][^\n]*["']prisma["']/,
+    "launcher must derive the Prisma cache from the user profile",
+  );
+  assert.match(
+    launcher,
+    /mkdirSync\(\w*cache\w*,\s*\{\s*recursive:\s*true\s*\}\)/,
+    "launcher must create the cache directory before migration",
+  );
+  assert.match(
+    database,
+    /CACHE_DIR:\s*cache/,
+    "migration process must receive CACHE_DIR",
   );
 });
 
@@ -482,7 +550,7 @@ test("installer targets all users and keeps directory and progress pages availab
   );
 });
 
-test("Windows distribution workflow runs desktop QA after package and promotes the tested installer only afterward", () => {
+test("Windows distribution publishes matching version tags only after Win10 and Win11 QA", () => {
   const workflow = readFileSync(
     new URL(
       "../.github/workflows/windows-distribution.yml",
@@ -499,6 +567,21 @@ test("Windows distribution workflow runs desktop QA after package and promotes t
 
   assert.match(
     workflow,
+    /push:\s*\n\s+tags:\s*\[\s*['"]?v\*['"]?\s*\]/,
+    "automatic releases must be triggered by version tags",
+  );
+  assert.doesNotMatch(
+    workflow,
+    /branches:\s*\[\s*windows-distribution\s*\]/,
+    "the standalone app workflow must not depend on the old release branch",
+  );
+  assert.match(
+    workflow,
+    /workflow_dispatch:[\s\S]*?installer_run:/,
+    "manual desktop QA reruns must remain available",
+  );
+  assert.match(
+    workflow,
     /\n  package:\n/,
     "workflow must define a package job",
   );
@@ -513,6 +596,21 @@ test("Windows distribution workflow runs desktop QA after package and promotes t
     "workflow must define a publish job",
   );
   assert.match(
+    packageBlock,
+    /name:\s*Validate release tag[\s\S]*?if:\s*\$\{\{\s*github\.event_name\s*==\s*'push'\s*\}\}[\s\S]*?run:\s*node windows\/validate-release-tag\.mjs/,
+    "tagged packages must execute the tested version check",
+  );
+  assert.doesNotMatch(
+    workflow,
+    /working-directory:\s*mantis-clone|mantis-clone\/windows|mantis-clone\/build/,
+    "all workflow paths must be relative to the standalone app repository root",
+  );
+  assert.match(
+    packageBlock,
+    /path:\s*build\/windows\/Mantis-2\.0-Setup-x64\.exe/,
+    "the package job must upload the installer from the app root",
+  );
+  assert.match(
     workflow,
     /desktop:\n[\s\S]*?needs:\s*package/,
     "desktop QA must wait for the package job",
@@ -521,6 +619,11 @@ test("Windows distribution workflow runs desktop QA after package and promotes t
     workflow,
     /os:\s*Windows-10[\s\S]*?os:\s*Windows-11/,
     "the release gate must test both supported Windows versions",
+  );
+  assert.match(
+    desktopBlock,
+    /windows\/test-install\.ps1/,
+    "desktop QA must stage the installer test from the app root",
   );
   assert.doesNotMatch(
     packageBlock,
@@ -564,12 +667,27 @@ test("Windows distribution workflow runs desktop QA after package and promotes t
   );
   assert.match(
     publishBlock,
-    /if:\s*\$\{\{\s*!cancelled\(\)\s*&&\s*!inputs\.installer_run\s*&&\s*needs\.package\.result\s*==\s*'success'\s*&&\s*needs\.desktop\.result\s*==\s*'success'\s*\}\}/,
-    "publish must require package and desktop success while staying excluded from explicit installer reruns",
+    /if:\s*\$\{\{[\s\S]*?github\.event_name\s*==\s*'push'[\s\S]*?startsWith\(github\.ref,\s*'refs\/tags\/v'\)[\s\S]*?!inputs\.installer_run[\s\S]*?needs\.package\.result\s*==\s*'success'[\s\S]*?needs\.desktop\.result\s*==\s*'success'[\s\S]*?\}\}/,
+    "cross-repo publication must require a version-tag push and both successful QA jobs",
+  );
+  assert.match(
+    publishBlock,
+    /sha256sum\s+Mantis-2\.0-Setup-x64\.exe\s*>\s*SHA256SUMS\.txt[\s\S]*?sha256sum\s+--check\s+SHA256SUMS\.txt/,
+    "the checksum must be generated from and verified against the exact tested installer",
+  );
+  assert.match(
+    publishBlock,
+    /GH_TOKEN:\s*\$\{\{\s*secrets\.MANTIS_DOWNLOADS_TOKEN\s*\}\}/,
+    "cross-repository publication must use the dedicated Actions secret",
+  );
+  assert.match(
+    publishBlock,
+    /gh release create[\s\S]*?GianmarcoRuffi\/mantis-downloads[\s\S]*?Mantis-2\.0-Setup-x64\.exe[\s\S]*?SHA256SUMS\.txt/,
+    "the release must target mantis-downloads and attach the installer and checksum",
   );
   assert.match(
     publishBlock,
     /needs:\n[\s\S]*?- package\n[\s\S]*?- desktop[\s\S]*?actions\/download-artifact@v4[\s\S]*?name:\s*candidato-per-collaudo[\s\S]*?run-id:\s*\$\{\{\s*github\.run_id\s*\}\}[\s\S]*?actions\/upload-artifact@v4[\s\S]*?name:\s*Mantis-2\.0-Windows-x64/,
-    "the final release artifact must be promoted only after package and desktop QA succeed",
+    "the validated installer must remain available as an explicit manual QA rerun source",
   );
 });

@@ -4,6 +4,9 @@ Aggiornato il 17 novembre 2026. Ambito: torneo individuale Swiss e disposizione 
 
 ## Provenienza
 
+Il sorgente originale si trova nell'archivio locale separato `../mantis-old/Mantis/`;
+non è incluso in questa repo e non serve alla build o al runtime dell'applicazione.
+
 `Mantis.exe` contiene codice .NET leggibile, con nomi di classi e metodi conservati. ILSpyCmd `11.2.0.10050` ha prodotto 89 file C# per l'applicazione e 26 per `DBTools.dll`, `NetworkModule.dll`, `mantis_util.exe`, `StartApp.exe`. Output e manifest con hash sono nella directory locale ignorata `.legacy-local/decompilation/`.
 
 SHA256 di `Mantis/Mantis.exe`:
@@ -44,7 +47,7 @@ Dalla directory `mantis-clone`, con SDK .NET 10 e dipendenze npm:
 ```bash
 # Solo se strumento e sorgenti decompilati non sono già disponibili:
 dotnet tool install ilspycmd --version 11.2.0.10050 --tool-path .legacy-local/tools
-.legacy-local/tools/ilspycmd -p -o .legacy-local/decompilation/Mantis ../Mantis/Mantis.exe
+.legacy-local/tools/ilspycmd -p -o .legacy-local/decompilation/Mantis ../mantis-old/Mantis/Mantis.exe
 
 npm run test:rules
 npm run test:legacy:decompiled

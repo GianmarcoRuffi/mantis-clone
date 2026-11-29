@@ -10,6 +10,16 @@ Le conferme e gli errori di validazione dei campi vengono mostrati in dialoghi M
 
 Su Windows 10 (versione 2004 o successiva) e Windows 11 a 64 bit (Intel/AMD), scarica [Mantis-2.0-Setup-x64.exe](https://github.com/GianmarcoRuffi/mantis-downloads/releases/latest/download/Mantis-2.0-Setup-x64.exe) e conferma la richiesta di privilegi di amministratore. Mantis viene installato per tutti gli utenti, con **Program Files** come destinazione predefinita; nella pagina della cartella puoi scegliere un percorso diverso. L’installer mostra lo stato di avanzamento durante l’installazione di WebView2 e la finalizzazione.
 
+### Pubblicazione dell'installer
+
+Per i maintainer, il workflow in `.github/workflows/windows-distribution.yml` parte
+quando viene inviato un tag `vX.Y.Z` uguale alla versione in `package.json`.
+Pubblica l'EXE e `SHA256SUMS.txt` su `GianmarcoRuffi/mantis-downloads` solo dopo il
+collaudo PASS su Windows 10 e Windows 11. Configurare il secret Actions
+`MANTIS_DOWNLOADS_TOKEN` con accesso `Contents: write` limitato a quel repository;
+non inserire token nel codice. L'avvio manuale mantiene il collaudo/rerun senza creare
+release.
+
 **Installazione con WinGet:** la pubblicazione nel repository community ufficiale è in attesa del Microsoft Contributor License Agreement; la prima proposta è stata chiusa prima dell’accettazione ([PR #491997](https://github.com/microsoft/winget-pkgs/pull/491997)). Dopo aver completato il CLA, inviare il manifest aggiornato e attendere l’accettazione e l’indicizzazione prima di usare `winget install --id GianmarcoRuffi.Mantis --exact --interactive`. Fino ad allora usa il link diretto qui sopra. WinGet verificherà il checksum prima di avviare l’installer, ma ciò non è una firma digitale e Windows può ancora mostrare avvisi relativi all’editore sconosciuto.
 
 Nella pagina delle attività puoi scegliere separatamente le scorciatoie, create nelle posizioni comuni del Desktop e del menu Start. Il collegamento nel menu Start è selezionato per default; l’icona sul desktop no. Avvia **Mantis 2.0** da una delle scorciatoie selezionate: il gestore si apre in una finestra desktop dedicata senza terminale o browser esterno. Il server Next resta locale e nascosto finché la finestra è aperta.
@@ -90,7 +100,7 @@ npm run db:migrate
 `DATABASE_URL` imposta il database principale e per impostazione iniziale punta a `prisma/dev.db`. Git ignora il file locale `.env`. Il modello versionato è `.env.example`.
 
 Gli script `npm run dev` e `npm run start` ascoltano su `127.0.0.1`.
-`npm run db:seed` importa i giocatori mancanti dall’archivio Mantis e conserva i dati presenti.
+`npm run db:seed` importa i giocatori mancanti dall’archivio locale legacy e conserva i dati presenti; il sorgente opzionale è `../mantis-old/Mantis/Mantis.mdb` e si può sostituire con `MANTIS_MDB_PATH`.
 
 ## Gestire e trasferire i dati
 
@@ -99,13 +109,13 @@ Da questa pagina puoi importare un catalogo JSON v1 (massimo 5 MiB), vedere l’
 
 L’esportazione del catalogo contiene solo nome, cognome, UDE ID e dati generali dei tornei. Il backup completo è disponibile solo con SQLite locale e, dopo conferma, scarica il database verificato; include anche profili locali e account staff, ma non `classifica.json` né le variabili dell’ambiente. Per PostgreSQL il backup SQLite è disabilitato.
 
-Per preparare il catalogo iniziale dal database Access legacy, esegui da `mantis-clone`:
+Per preparare il catalogo iniziale dal database Access legacy, esegui dalla root della repo `mantis-clone`:
 
 ```bash
 npm run catalog:export:mantis -- /percorso/esplicito/mantis-catalog-v1.json
 ```
 
-Il comando legge `../Mantis/Mantis.mdb` e scrive solo nel percorso indicato. Richiede `mdb-export` disponibile nel pacchetto locale `.mdbtools-local` oppure nel `PATH`; rifiuta codici non supportati e avvisa quando applica i valori predefiniti ai metadati mancanti. Prima di pubblicare, verifica il JSON importandolo in un database di prova e controlla i campi e i conteggi. Pubblica manualmente il file come asset `mantis-catalog-v1.json` in una release di `GianmarcoRuffi/mantis-downloads`; non aggiungere il catalogo con dati reali al repository applicativo.
+Il comando usa per impostazione iniziale `../mantis-old/Mantis/Mantis.mdb`, nell’archivio legacy locale separato; per un altro file imposta `MANTIS_MDB_PATH`. Cerca `mdb-export` nel pacchetto locale `../mantis-old/.mdbtools-local` oppure nel `PATH`. Senza MDB il comando si ferma con un errore esplicito. Rifiuta codici non supportati e avvisa quando applica i valori predefiniti ai metadati mancanti. Prima di pubblicare, verifica il JSON importandolo in un database di prova e controlla i campi e i conteggi. Pubblica manualmente il file come asset `mantis-catalog-v1.json` in una release di `GianmarcoRuffi/mantis-downloads`; non aggiungere il catalogo con dati reali al repository applicativo.
 
 ## Preparare il database di test
 
@@ -215,7 +225,7 @@ Esiti del replay e limiti riscontrati: [rapporto iniziale](tests/fixtures/legacy
 
 ## Analisi preliminare
 
-La directory `Mantis` contiene il programma Windows e il database Access originari, senza i sorgenti dell’applicazione. L’importatore disponibile porta nel clone i giocatori locali, ma non i tornei e gli incontri storici. La build web e le pagine principali sono state verificate su Ubuntu.
+L’archivio locale `mantis-old/Mantis` contiene il programma Windows e il database Access originari, senza i sorgenti dell’applicazione; non è una dipendenza della build o del runtime web. L’importatore disponibile porta nel clone i giocatori locali, ma non i tornei e gli incontri storici. La build web e le pagine principali sono state verificate su Ubuntu.
 
 Prima di usare il clone in un torneo reale, considera questi punti ancora da specificare o correggere:
 
@@ -338,7 +348,7 @@ export PATH="$HOME/.local/share/mantis/online/pg-tools/usr/lib/postgresql/18/bin
 export LD_LIBRARY_PATH="$HOME/.local/share/mantis/online/pg-tools/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 ```
 
-- `python3 scripts/import-online.py` confronta le identità dei 373 giocatori Access con SQLite e importa le corrispondenze nel database configurato.
+- `python3 scripts/import-online.py [--mdb /percorso/Mantis.mdb]` confronta le identità dei 373 giocatori Access con SQLite e importa le corrispondenze nel database configurato; senza `--mdb` usa l’archivio legacy sibling locale.
 - `python3 scripts/backup-online.py /percorso/nuovo.dump` crea una copia privata con dati, hash delle password dello staff e schema.
 - Per verificare il ripristino, impostare le variabili standard PGHOST, PGUSER,
   PGPASSWORD e PGSSLMODE per l’istanza di prova, creare un database vuoto e
