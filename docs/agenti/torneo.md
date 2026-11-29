@@ -11,6 +11,7 @@ La pagina di dettaglio collega i componenti alle server action. Per seguire un c
 | Top 8 | Cerca `generateTop8` e `savePlayoffResult` in `actions.ts` | `npm run test:rules` |
 | PDF di roster, abbinamenti e classifica | [Endpoint PDF](../../src/app/tournaments/%5Bid%5D/pdf/route.ts), [impaginazione roster](../../src/lib/tournament-roster-pdf.ts), [impaginazione comune](../../src/lib/tournament-pdf.ts) | Il roster è scaricabile dalla scheda Iscritti; abbinamenti e classifica dal workspace. I playoff hanno un PDF per fase |
 | Timer torneo | [Avvio timer](../../src/components/tournament-timer-launcher.tsx), [pagina grande](../../src/app/timer/page.tsx), [countdown](../../src/components/countdown-timer.tsx) | `node --import tsx --test tests/tournament-timer.test.ts`; il Play apre la vista dedicata e il suono scatta allo zero |
+| Turni automatici | [Controllo condiviso](../../src/components/tournament-round-count-control.tsx) | In modalità `AUTO` il numero personalizzato resta disabilitato e viene inviato tramite campo nascosto; in `MANUAL` il campo diventa modificabile |
 
 I playoff hanno incontri propri e conservano la classifica Swiss. La chiusura del torneo finalizza i risultati locali. I comandi di chiusura e riapertura sono nella [barra dei PDF del torneo](../../src/app/tournaments/%5Bid%5D/page.tsx). Per l’invio dopo la chiusura consulta la [scheda rating](rating.md).
 

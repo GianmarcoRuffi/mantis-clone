@@ -37,6 +37,7 @@ import { PlayerProfileFields } from '@/components/player-profile-fields'
 import { TournamentMetadataFields } from '@/components/tournament-metadata-fields'
 import { TournamentTimerLauncher } from '@/components/tournament-timer-launcher'
 import { RatingTokenDialog } from '@/components/rating-token-dialog'
+import { TournamentRoundCountControl } from '@/components/tournament-round-count-control'
 
 function tournamentStatusMessage(status?: string) {
   switch (status) {
@@ -519,8 +520,11 @@ export default async function TournamentDetailPage({
           <p>Turni previsti: {!elimination && t.currentRound === 0 && t.roundCountMode === 'AUTO' ? automaticRounds(t.enrollments.filter(e => !e.dropped).length) : plannedRounds} ({elimination || t.roundCountMode === 'AUTO' ? 'automatici' : 'personalizzati'})</p>
           {t.type === 'SWISS' && t.currentRound === 0 && t.progress === 'ACTIVE' && <form action={configureRounds} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="tournamentId" value={t.id}/>
-            <select aria-label="Modalità turni" name="roundCountMode" defaultValue={t.roundCountMode} className="rounded border p-2"><option value="AUTO">Automatici</option><option value="MANUAL">Personalizzati</option></select>
-            <input aria-label="Numero turni personalizzato" name="roundCount" type="number" min="1" required defaultValue={t.roundCount} className="w-20 rounded border p-2"/>
+            <TournamentRoundCountControl
+              initialMode={t.roundCountMode === 'MANUAL' ? 'MANUAL' : 'AUTO'}
+              initialRoundCount={t.roundCount}
+              compact
+            />
             <button className="rounded border p-2">Imposta turni</button>
           </form>}
 

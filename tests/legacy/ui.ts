@@ -125,6 +125,22 @@ export async function replay({ baseUrl, db, checks, artifacts, restart }: Option
     return ui
   }
   try {
+    await visit(`${baseUrl}/tournaments/new`)
+    const roundMode = page.locator('select[name="roundCountMode"]')
+    const roundCount = page.locator('input[aria-label="Numero turni personalizzato"]')
+    assert.equal(await roundMode.inputValue(), 'AUTO')
+    assert.equal(await roundCount.isDisabled(), true,
+      'The custom round count starts disabled in automatic mode')
+    await roundMode.selectOption('MANUAL')
+    assert.equal(await roundCount.isEnabled(), true,
+      'The custom round count becomes enabled in manual mode')
+    await roundCount.fill('6')
+    await roundMode.selectOption('AUTO')
+    assert.equal(await roundCount.isDisabled(), true)
+    assert.equal(await roundCount.evaluate(element =>
+      new FormData(element.closest('form')!).getAll('roundCount').length,
+    ), 1, 'Automatic mode submits one roundCount value')
+
     for (const legacyId of process.env.MANTIS_UI_CONTROLS_ONLY === '1' ? [] : cases) {
       const f = loadFixture(legacyId)
       // Validate any supplied reference before starting the replay.

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { TOURN_TYPE } from '@/lib/constants'
+import { TournamentRoundCountControl } from '@/components/tournament-round-count-control'
 
 export function TournamentRoundFields() {
   const [type, setType] = useState(TOURN_TYPE.SWISS)
@@ -14,13 +15,7 @@ export function TournamentRoundFields() {
       </select>
     </label>
     {type === TOURN_TYPE.SWISS && <div>
-      <label>Round totali
-        <select className={control} name="roundCountMode">
-          <option value="AUTO">Automatici dagli iscritti</option>
-          <option value="MANUAL">Personalizzati (numero sotto)</option>
-        </select>
-      </label>
-      <input aria-label="Numero turni personalizzato" className={control} type="number" name="roundCount" defaultValue={4} min={1} />
+      <TournamentRoundCountControl />
     </div>}
   </div>
 }
