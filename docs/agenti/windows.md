@@ -15,7 +15,9 @@ La versione desktop di Mantis 2.0 deve rispettare solo questi requisiti di rilas
 - Il rilascio passa solo se le VM Windows 10 e Windows 11 restituiscono PASS.
 - L'evidenza del rilascio deve includere SHA-256 e dimensione dell'installer.
 
-Il workflow compila il pacchetto una sola volta e poi esegue smoke test offline essenziali su Windows 10 e Windows 11: installazione (destinazione predefinita su Windows 10 e cartella personalizzata con spazi su Windows 11), creazione del database, avvio e chiusura pulita. Il gate non installa browser di test e non ripete test di torneo o matrici di reinstallazione. La pubblicazione resta bloccata finché entrambi i sistemi non restituiscono PASS.
+Il workflow compila il pacchetto una sola volta e poi collauda l’installer su Windows 10 e Windows 11: installazione (destinazione predefinita su Windows 10 e cartella personalizzata con spazi su Windows 11), creazione del database, avvio e chiusura pulita, quindi flussi frontend nella WebView2 realmente incorporata. Il test desktop crea un torneo sintetico, registra giocatori, genera un round, salva un risultato, chiude il torneo e invia i risultati a un mock rating locale; verifica anche la scadenza del timer, non la riproduzione audio. Non installa un browser separato e non contatta il servizio rating reale. Il debugging WebView2 è abilitato solo per il test, resta su loopback e usa un profilo temporaneo rimosso alla chiusura. La pubblicazione resta bloccata finché entrambi i sistemi non restituiscono PASS.
+
+Per eseguire localmente le regressioni frontend browser usa `npm run test:frontend`. Ogni test usa database temporanei; il mock rating accetta solo loopback. Per la copertura dell’applicazione Windows installata, il runner è `windows/test-webview2.mjs` e viene invocato dal collaudo VM, non avviando un browser autonomo.
 
 Il payload deve includere l'installer Evergreen Standalone x64 di WebView2, non il bootstrapper dipendente dalla rete, e `schema-engine-windows.exe` per le migrazioni Prisma offline. Il builder verifica entrambi prima di creare l'installer; `node --test windows/test-desktop-static.mjs` copre queste garanzie.
 

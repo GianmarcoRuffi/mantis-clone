@@ -17,6 +17,7 @@ $sentinel = Join-Path $profileDir 'installer-preserved.txt'
 Set-Content -LiteralPath $sentinel -Value 'preserve'
 $exe = Join-Path $app 'Mantis.exe'
 $node = Join-Path $app 'node.exe'
+$webView2Test = Join-Path $PSScriptRoot 'test-webview2.ps1'
 $log = Join-Path $profileDir 'log\avvio.log'
 $script:qaStep = 'inizio'
 $script:qaDeadline = [datetime]::UtcNow.AddMinutes(12)
@@ -148,6 +149,9 @@ try {
     if (!(Test-Path $sentinel)) { throw "I dati per utente sono stati rimossi durante l'installazione." }
     if ((Get-Content -LiteralPath $sentinel) -ne 'preserve') { throw 'I dati per utente sono stati modificati durante l’installazione.' }
     Write-Output "OK installazione all-users, database, scorciatoie comuni e chiusura pulita: $app"
+    Set-QAStep 'regressione frontend WebView2'
+    & $webView2Test -Node $node -App $exe -Profile $profileDir
+    if ($LASTEXITCODE -ne 0) { throw 'Test funzionale WebView2 fallito.' }
 } finally {
     if ($launcher -and !$launcher.HasExited) { Stop-Mantis 'http://127.0.0.1:9' -AllowHandleFallback | Out-Null }
 }

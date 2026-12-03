@@ -82,6 +82,70 @@ test("launcher uses a WebView2 window instead of a browser or tray", () => {
   );
 });
 
+test("remote debugging is opt-in, loopback-only and uses a disposable profile", () => {
+  assert.match(
+    launcher,
+    /GetEnvironmentVariable\(["']MANTIS_TEST_WEBVIEW2["']\)/,
+    "remote debugging must require the explicit test opt-in",
+  );
+  assert.match(
+    launcher,
+    /CoreWebView2EnvironmentOptions\s+options\s*=\s*null/,
+    "normal WebView2 startup must pass no browser debugging options",
+  );
+  assert.match(
+    launcher,
+    /if\s*\(\s*testWebView2\s*\)[\s\S]*?CoreWebView2EnvironmentOptions/,
+    "test-only browser options must be created inside the opt-in branch",
+  );
+  assert.match(
+    launcher,
+    /--remote-debugging-address=127\.0\.0\.1/,
+    "the DevTools endpoint must bind to loopback only",
+  );
+  assert.match(
+    launcher,
+    /--remote-debugging-port=/,
+    "the test WebView2 must expose its dynamically selected DevTools port",
+  );
+  assert.match(
+    launcher,
+    /MANTIS_TEST_WEBVIEW2_PORT/,
+    "the test runner must be able to discover the DevTools port",
+  );
+  assert.match(
+    launcher,
+    /Path\.GetTempPath\(\)/,
+    "test WebView2 data must use a disposable profile outside user data",
+  );
+});
+
+test("WebView2 automation attaches to the installed target without launching a browser", () => {
+  const runner = readFileSync(
+    new URL("./test-webview2.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(runner, /connectOverCDP/);
+  assert.match(runner, /MANTIS_TEST_WEBVIEW2_PORT/);
+  assert.match(runner, /127\.0\.0\.1/);
+  assert.match(runner, /\/json\/version/);
+  assert.match(
+    runner,
+    /ECONNREFUSED/,
+    "endpoint shutdown checks must fail closed on timeouts and other network errors",
+  );
+  assert.doesNotMatch(
+    runner,
+    /\.launch\s*\(/,
+    "desktop automation must not start a standalone Chromium or Edge browser",
+  );
+  assert.match(
+    runner,
+    /--exit/,
+    "the runner must request graceful closure of the installed launcher",
+  );
+});
+
 test("launcher opens ranking popups in a restricted in-app WebView2 child", () => {
   assert.match(
     launcher,
@@ -440,11 +504,16 @@ test("Windows installer QA covers the install path, data, and clean shutdown", (
   );
 });
 
-test("Windows VM smoke test uses the synthetic administrator account without browser fixtures", () => {
+test("Windows VM smoke test uses a synthetic administrator account and the installed WebView2", () => {
   const guest = readFileSync(
     new URL("./qa/desktop.ps1", import.meta.url),
     "utf8",
   );
+  const install = readFileSync(
+    new URL("./test-install.ps1", import.meta.url),
+    "utf8",
+  );
+  const webView2ScriptPath = new URL("./test-webview2.ps1", import.meta.url);
   const unattended = readFileSync(
     new URL("./qa/Autounattend.xml", import.meta.url),
     "utf8",
@@ -458,10 +527,14 @@ test("Windows VM smoke test uses the synthetic administrator account without bro
     /IsInRole\(\[Security\.Principal\.WindowsBuiltInRole\]::Administrator\)/,
     "the guest must verify administrator context for an all-users install",
   );
-  assert.doesNotMatch(
-    guest,
-    /MANTIS_TEST_BROWSER|Browser desktop|Browser assente/,
-    "the installer smoke test must not require browser fixtures",
+  assert.match(
+    install,
+    /\$webView2Test = Join-Path \$PSScriptRoot 'test-webview2\.ps1'[\s\S]*?& \$webView2Test -Node \$node -App \$exe -Profile \$profileDir/,
+    "the installed-app smoke test must run the WebView2 functional test",
+  );
+  assert.ok(
+    readFileSync(webView2ScriptPath, "utf8").includes("test-webview2.mjs"),
+    "the packaged Windows wrapper must invoke the WebView2 runner",
   );
   assert.match(
     unattended,
@@ -611,6 +684,11 @@ test("Windows distribution publishes matching version tags only after Win10 and 
     "the package job must upload the installer from the app root",
   );
   assert.match(
+    packageBlock,
+    /name:\s*playwright-core-for-webview2[\s\S]*?path:\s*node_modules\/playwright-core/,
+    "the package job must make playwright-core available to the disposable VM",
+  );
+  assert.match(
     workflow,
     /desktop:\n[\s\S]*?needs:\s*package/,
     "desktop QA must wait for the package job",
@@ -627,13 +705,23 @@ test("Windows distribution publishes matching version tags only after Win10 and 
   );
   assert.doesNotMatch(
     packageBlock,
-    /playwright|test-install\.ps1/i,
+    /test-install\.ps1|test-webview2\.mjs/i,
     "the package job must build and upload the candidate without repeating installer acceptance tests",
+  );
+  assert.match(
+    desktopBlock,
+    /playwright-core-for-webview2[\s\S]*?playwright-core/,
+    "the Windows matrix must stage playwright-core without installing a browser",
+  );
+  assert.match(
+    desktopBlock,
+    /test-webview2\.mjs[\s\S]*?mock-rating-service\.mjs/,
+    "the Windows matrix must stage the installed-app runner and local rating mock",
   );
   assert.doesNotMatch(
     desktopBlock,
-    /playwright|chromium-headless-shell|test-tournament/i,
-    "the Windows matrix must not install browser fixtures or run tournament acceptance tests",
+    /chromium-headless-shell|test-tournament/i,
+    "the Windows matrix must not install a standalone browser or unrelated tournament fixtures",
   );
   assert.doesNotMatch(
     desktopBlock,

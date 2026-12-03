@@ -27,6 +27,7 @@
     "test:legacy": "node --import tsx scripts/test-legacy.ts",
     "test:legacy:ui": "node --import tsx scripts/run-legacy-ui.ts",
     "test:rating": "node --experimental-strip-types --test rating-service/*.test.mjs",
+    "test:frontend": "node scripts/test-frontend.mjs",
     "build:rating-assets": "node rating-service/build-assets.mjs"
   },
   "dependencies": {

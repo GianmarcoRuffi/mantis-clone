@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -46,10 +48,12 @@ internal sealed class DesktopWindow : Form {
     readonly EventWaitHandle close;
     readonly string profile;
     readonly string logPath;
+    readonly bool testWebView2;
     readonly object logLock = new object();
     volatile string url, failure;
     CoreWebView2Environment environment;
     string rankingOrigin;
+    string temporaryWebViewProfile;
     bool closing, disposed;
     DateTime stopRequested;
 
@@ -57,6 +61,11 @@ internal sealed class DesktopWindow : Form {
         this.profile = profile;
         this.open = open;
         this.close = close;
+        testWebView2 = String.Equals(
+            Environment.GetEnvironmentVariable("MANTIS_TEST_WEBVIEW2"),
+            "1",
+            StringComparison.Ordinal
+        );
         Directory.CreateDirectory(Path.Combine(profile, "log"));
         logPath = Path.Combine(profile, "log", "avvio.log");
         File.WriteAllText(logPath, DateTime.Now.ToString("s") + Environment.NewLine);
@@ -96,9 +105,25 @@ internal sealed class DesktopWindow : Form {
 
     async Task InitializeWebView() {
         try {
-            string userData = Path.Combine(profile, "webview2");
-            Directory.CreateDirectory(userData);
-            environment = await CoreWebView2Environment.CreateAsync(null, userData, null);
+            string userData;
+            CoreWebView2EnvironmentOptions options = null;
+            if (testWebView2) {
+                temporaryWebViewProfile = Path.Combine(
+                    Path.GetTempPath(),
+                    "mantis-webview2-test-" + Guid.NewGuid().ToString("N")
+                );
+                Directory.CreateDirectory(temporaryWebViewProfile);
+                userData = temporaryWebViewProfile;
+                int port = AllocateLoopbackPort();
+                options = new CoreWebView2EnvironmentOptions();
+                options.AdditionalBrowserArguments =
+                    "--remote-debugging-address=127.0.0.1 --remote-debugging-port=" + port;
+                Output("MANTIS_TEST_WEBVIEW2_PORT " + port);
+            } else {
+                userData = Path.Combine(profile, "webview2");
+                Directory.CreateDirectory(userData);
+            }
+            environment = await CoreWebView2Environment.CreateAsync(null, userData, options);
             await webView.EnsureCoreWebView2Async(environment);
             webView.CoreWebView2.NewWindowRequested += HandleRankingNewWindow;
             webView.CoreWebView2.NavigationStarting += NavigationStarting;
@@ -107,6 +132,14 @@ internal sealed class DesktopWindow : Form {
             failure = error.Message;
             ShowFailure("WebView2 non disponibile: " + error.Message);
         }
+    }
+
+    static int AllocateLoopbackPort() {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
     }
 
     async void HandleRankingNewWindow(object sender, CoreWebView2NewWindowRequestedEventArgs e) {
@@ -236,12 +269,32 @@ internal sealed class DesktopWindow : Form {
             disposed = true;
             timer.Dispose();
             webView.Dispose();
+            RemoveTemporaryWebViewProfile();
             if (!server.HasExited) {
                 try { server.StandardInput.WriteLine("exit"); } catch (IOException) { }
             }
             server.Dispose();
         }
         base.Dispose(disposing);
+    }
+
+    void RemoveTemporaryWebViewProfile() {
+        if (temporaryWebViewProfile == null) return;
+        string cleanupError = null;
+        for (int attempt = 0; attempt < 10; attempt++) {
+            try {
+                Directory.Delete(temporaryWebViewProfile, true);
+                temporaryWebViewProfile = null;
+                Output("MANTIS_TEST_WEBVIEW2_PROFILE_REMOVED");
+                return;
+            } catch (IOException error) {
+                cleanupError = error.Message;
+            } catch (UnauthorizedAccessException error) {
+                cleanupError = error.Message;
+            }
+            Thread.Sleep(100);
+        }
+        Output("MANTIS_TEST_WEBVIEW2_CLEANUP_ERROR " + cleanupError);
     }
 }
 

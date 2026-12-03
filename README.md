@@ -60,6 +60,13 @@ BACKUP
 
 Per il rilascio e il collaudo dell’installer vedi la [scheda Windows](docs/agenti/windows.md).
 
+## Regressione frontend
+
+`npm run test:frontend` esegue i flussi Playwright con database SQLite temporanei e
+un servizio rating mock limitato al loopback. Copre gestione giocatori e tornei,
+import/export e backup, PDF, pubblicazione rating e timer; non usa dati o servizi
+remoti.
+
 ## Preparazione su Ubuntu
 
 Requisiti: Node.js/npm e Python 3 (con il modulo SQLite incluso nella distribuzione standard).

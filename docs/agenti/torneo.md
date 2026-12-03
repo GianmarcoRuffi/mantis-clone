@@ -15,6 +15,12 @@ La pagina di dettaglio collega i componenti alle server action. Per seguire un c
 
 I playoff hanno incontri propri e conservano la classifica Swiss. La chiusura del torneo finalizza i risultati locali. I comandi di chiusura e riapertura sono nella [barra dei PDF del torneo](../../src/app/tournaments/%5Bid%5D/page.tsx). Per l’invio dopo la chiusura consulta la [scheda rating](rating.md).
 
+La regressione UI completa è `npm run test:frontend`. Il gate Windows 10/11 ripete
+anche un flusso sintetico nella WebView2 installata: iscrizione, abbinamento e
+risultato, chiusura e pubblicazione verso un mock loopback, oltre alla scadenza del
+timer (senza asserzioni sulla riproduzione audio). Nessun dato del torneo di prova
+o token reale viene usato.
+
 Con il campo UDE vuoto, sia `createPlayer` sia `createAndEnrollPlayer` passano `NULL` a SQLite. I trigger nella [migrazione degli ID temporanei](../../prisma/migrations/20261118170000_random_circuit_ude_ids/migration.sql) estraggono un codice casuale nel formato del circuito e verificano che sia libero durante la scrittura. [ude-id.ts](../../src/lib/ude-id.ts) riconosce anche il formato locale precedente per modifica e importazione.
 
 In produzione il gestionale usa PostgreSQL con sessioni dello staff. La

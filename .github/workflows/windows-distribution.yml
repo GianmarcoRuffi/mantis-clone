@@ -33,6 +33,11 @@ jobs:
           name: candidato-per-collaudo
           path: build/windows/Mantis-2.0-Setup-x64.exe
           retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playwright-core-for-webview2
+          path: node_modules/playwright-core
+          retention-days: 1
   desktop:
     if: ${{ always() && !cancelled() && (inputs.installer_run || needs.package.result == 'success') }}
     needs: package
@@ -53,6 +58,12 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.installer_run || github.run_id }}
           path: ${{ runner.temp }}/media
+      - uses: actions/download-artifact@v4
+        with:
+          name: playwright-core-for-webview2
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.installer_run || github.run_id }}
+          path: ${{ runner.temp }}/playwright-core-package
       - name: Prepara il supporto di prova
         env:
           EVALUATION_ISO: ${{ matrix.iso }}
@@ -64,9 +75,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf swtpm genisoimage mtools dosfstools aria2
           cd "$RUNNER_TEMP"
-          mkdir -p media/windows
+          mkdir -p media/windows media/tests/frontend/support media/node_modules/playwright-core
           mv media/Mantis-2.0-Setup-x64.exe media/setup.exe
           cp "$GITHUB_WORKSPACE/windows/test-install.ps1" media/windows/
+          cp "$GITHUB_WORKSPACE/windows/test-webview2.ps1" media/windows/
+          cp "$GITHUB_WORKSPACE/windows/test-webview2.mjs" media/windows/
+          cp "$GITHUB_WORKSPACE/tests/frontend/support/mock-rating-service.mjs" media/tests/frontend/support/
+          cp -a "$RUNNER_TEMP/playwright-core-package/." media/node_modules/playwright-core/
           genisoimage -quiet -J -joliet-long -r -iso-level 3 -V MANTISKIT -o kit.iso media
           aria2c --file-allocation=none -x 8 -s 8 -o os.iso "$EVALUATION_ISO"
       - name: Collaudo offline su ${{ matrix.os }} x64
