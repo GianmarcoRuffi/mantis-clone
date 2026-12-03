@@ -5,6 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { DialogProvider } from '@/components/dialog-provider'
 import { TournamentTimerProvider } from '@/components/tournament-timer-provider'
+import { getRatingServiceUrl } from '@/lib/rating-config'
 
 
 
@@ -21,7 +22,7 @@ export default async function RootLayout({
   children: React.ReactNode
 }) {
   const staff = await currentStaff()
-  const ratingUrl = process.env.RATING_SERVICE_URL || 'https://mantis-classifica.mantis-circuito.workers.dev'
+  const ratingUrl = getRatingServiceUrl()
   return (
     <html lang="it">
       <body className="font-sans">

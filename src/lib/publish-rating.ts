@@ -6,7 +6,7 @@ import { tiers, ratingMatches } from './rating'
 import { redirect } from 'next/navigation'
 import { TEMPORARY_UDE_CONFLICT } from './ude-id'
 import { toRatingPlayerPayload } from './player-profile'
-import { getRatingToken, saveRatingToken } from './rating-config'
+import { getRatingServiceUrl, getRatingToken, saveRatingToken } from './rating-config'
 
 export async function publishRating(id: string, form: FormData) {
   await requireStaff()
@@ -14,9 +14,8 @@ export async function publishRating(id: string, form: FormData) {
   let tokenRejected = false
   let status = 'rating-success'
   try {
-    const url = process.env.RATING_SERVICE_URL
+    const url = getRatingServiceUrl()
     const token = await getRatingToken()
-    if (!url) throw Error('Configurare l’URL della classifica.')
     if (!token) throw Error('Configurare il token della classifica.')
     const body = await prisma.$transaction(async (tx) => {
       const t = await tx.tournament.findUniqueOrThrow({

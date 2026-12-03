@@ -4,8 +4,13 @@ import path from 'node:path'
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 
 const TOKEN_MAX_LENGTH = 512
+const DEFAULT_RATING_SERVICE_URL = 'https://mantis-classifica.mantis-circuito.workers.dev'
 
 type RatingSettings = Record<string, unknown>
+
+export function getRatingServiceUrl() {
+  return process.env.RATING_SERVICE_URL || DEFAULT_RATING_SERVICE_URL
+}
 
 function isRecord(value: unknown): value is RatingSettings {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

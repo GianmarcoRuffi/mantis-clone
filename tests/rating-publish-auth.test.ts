@@ -159,3 +159,45 @@ test('publishes a finished legacy tournament after selecting its missing categor
   await prisma.tournament.delete({ where: { id: tournament.id } })
   await prisma.player.delete({ where: { id: player.id } })
 })
+
+test('publishes to the public rating service when no URL is configured', async () => {
+  const previousUrl = process.env.RATING_SERVICE_URL
+  const previousFetch = globalThis.fetch
+  delete process.env.RATING_SERVICE_URL
+
+  const player = await prisma.player.create({
+    data: { firstName: 'Katherine', lastName: 'Johnson', udeId: '6789012345' },
+  })
+  const tournament = await prisma.tournament.create({
+    data: {
+      name: 'Rating URL fallback test',
+      gameId: 1,
+      progress: 'FINISHED',
+      ratingTier: 'Local',
+      enrollments: { create: { playerId: player.id } },
+    },
+  })
+  let requestUrl: string | null = null
+  globalThis.fetch = async (input) => {
+    requestUrl = String(input)
+    return new Response(JSON.stringify({ revision: 1 }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })
+  }
+
+  try {
+    await saveRatingTokenAction('url-fallback-test-token')
+    const form = new FormData()
+    form.set('date', '2024-06-10')
+    await assert.rejects(publishRating(tournament.id, form), /NEXT_REDIRECT/)
+    assert.equal(requestUrl, 'https://mantis-classifica.mantis-circuito.workers.dev/tournaments')
+  } finally {
+    globalThis.fetch = previousFetch
+    if (previousUrl === undefined) delete process.env.RATING_SERVICE_URL
+    else process.env.RATING_SERVICE_URL = previousUrl
+    await prisma.enrollment.deleteMany({ where: { tournamentId: tournament.id } })
+    await prisma.tournament.delete({ where: { id: tournament.id } })
+    await prisma.player.delete({ where: { id: player.id } })
+  }
+})
