@@ -21,7 +21,7 @@ Utente principale: organizzatore o staff durante un evento dal vivo. Usa sopratt
 
 Usare il [catalogo screenshot](README.md#schermate) per iscrizione, workspace torneo, classifica, abbinamenti, scheda giocatore, torneo nuovo/avanzato, archivio, timer, timer options, documenti, storico, draft e precondizione penalità. Per ogni replica annotare la differenza intenzionale fra il flusso e il vecchio layout.
 
-## Prima tranche implementata in questo ramo
+## Funzioni implementate
 
 - Anagrafica estesa locale: flag locale, indirizzo, città, provincia/stato, CAP, nazione, data di nascita, sesso, telefoni e email.
 - Inserimento e modifica dal registro giocatori e creazione rapida durante l'iscrizione al torneo.
@@ -29,11 +29,6 @@ Usare il [catalogo screenshot](README.md#schermate) per iscrizione, workspace to
 - Payload della classifica remota resta selettivo: nome, cognome e identificatori già previsti, senza campi personali.
 - Metadati evento locali (località, organizzatore, arbitri uno per riga) inseribili alla creazione e modificabili nel dettaglio; esclusi dalla classifica pubblica.
 
-## Tranche successive
+## Copertura e gap
 
-1. Roster: ricerca globale per CAP, stampa elenco e disposizione/assegnazione tavoli.
-2. Dati UDE ufficiali del torneo, ulteriori opzioni avanzate e valori predefiniti.
-3. Navigazione storico incontri e filtri classifica/allineamento delle azioni del round.
-4. Timer con configurazione e avvisi; catalogo documenti e stampa.
-5. Gestione pod/draft, penalità con precondizione arbitro e tavolo casuale.
-6. Import/export file torneo e output HTML/XML con validazione e anteprima.
+La [tabella di copertura](README.md#copertura-nel-20) descrive le funzioni disponibili e quelle non richieste o ancora mancanti.

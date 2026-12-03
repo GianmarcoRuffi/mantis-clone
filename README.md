@@ -58,33 +58,7 @@ BACKUP
 
 ### Distribuzione Windows Desktop
 
-L'applicazione desktop Windows Mantis 2.0 utilizza una finestra nativa WinForms con il controllo WebView2 per visualizzare l'interfaccia utente, senza dipendere da browser esterni o icone nella system tray.
-
-Il server Next.js locale è avviato come processo nascosto e resta attivo solo finché la finestra nativa è aperta. La chiusura della finestra tramite la X provoca l'arresto ordinato del server, garantendo nessun processo residuo.
-
-L'installer fornisce due task indipendenti per la creazione delle scorciatoie:
-
-- Collegamento nel menu Start (selezionato di default)
-- Collegamento sul desktop (opzionale)
-
-Il runtime Evergreen di WebView2 è installato silenziosamente se non già presente, senza richiedere alcun browser predefinito.
-
-Prima del rilascio dell'installer, il pacchetto binario deve superare un controllo di integrità e funzionalità eseguito su macchine virtuali Windows 10 e 11 con risultati documentati.
-
-I campi di rilascio documentati includono:
-
-- SHA-256 del pacchetto
-- Dimensione del file
-- Sistema operativo e build di test in VM
-- Presenza e nome delle scorciatoie desktop e start
-- Comportamento di chiusura X e shutdown server
-- Risultato del test in VM
-
-Queste informazioni garantiscono la qualità e l'affidabilità del rilascio, supportando la tracciabilità e audit.
-
-Ulteriori dettagli e istruzioni d'uso si trovano nei file della documentazione settoriale, in particolare in `docs/agenti/windows.md`.
-
-Per rigenerare l’installer e ripetere il collaudo vedi la [scheda Windows](docs/agenti/windows.md).
+Per il rilascio e il collaudo dell’installer vedi la [scheda Windows](docs/agenti/windows.md).
 
 ## Preparazione su Ubuntu
 
@@ -225,7 +199,7 @@ Esiti del replay e limiti riscontrati: [rapporto iniziale](tests/fixtures/legacy
 
 ## Analisi preliminare
 
-L’archivio locale `mantis-old/Mantis` contiene il programma Windows e il database Access originari, senza i sorgenti dell’applicazione; non è una dipendenza della build o del runtime web. L’importatore disponibile porta nel clone i giocatori locali, ma non i tornei e gli incontri storici. La build web e le pagine principali sono state verificate su Ubuntu.
+L’archivio locale `mantis-old/Mantis` contiene il programma Windows e il database Access originari, senza i sorgenti dell’applicazione; non è una dipendenza della build o del runtime web. L’importatore dei giocatori non trasferisce tornei o incontri storici; il catalogo JSON può importare i dati generali dei tornei, senza incontri e risultati. La build web e le pagine principali sono state verificate su Ubuntu.
 
 Prima di usare il clone in un torneo reale, considera questi punti ancora da specificare o correggere:
 
@@ -234,7 +208,7 @@ Prima di usare il clone in un torneo reale, considera questi punti ancora da spe
 - i checkpoint manuali e il ripristino del torneo hanno comportamenti da verificare;
 - alcune operazioni validano lo stato prima di aprire la transazione, con un possibile problema in caso di richieste simultanee;
 
-L’allineamento descritto sopra copre lo Swiss individuale; gli altri formati e l’aggiornamento delle dipendenze restano separati. Il progetto usa Next.js 14, una versione non più supportata; prima di esporre l’applicazione in rete occorre pianificare un aggiornamento. La verifica dell’audit npm ha inoltre segnalato vulnerabilità nelle dipendenze, incluso un avviso DoS per applicazioni con Server Actions: il numero totale dell’audit non implica che ogni problema sia raggiungibile in questo progetto.
+La verifica legacy descritta sopra copre lo Swiss individuale; consulta i [limiti della verifica](docs/LEGACY-DECOMPILATION.md#limiti-della-verifica) per gli altri formati. Per le versioni effettive delle dipendenze consulta `package.json` e `package-lock.json`.
 
 ## Turni automatici e Top 8
 

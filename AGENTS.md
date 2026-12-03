@@ -20,6 +20,6 @@ Legacy-only import tools may use the sibling archive by default. Use `--mdb` whe
 available or `MANTIS_MDB_PATH` for an explicit source path; missing optional legacy
 data should be reported clearly, never replaced with an empty or fabricated source.
 
-Start with `README.md` for setup, `docs/agenti/torneo.md` for tournament behavior,
-`docs/agenti/windows.md` for desktop distribution, and
-`docs/LEGACY-DECOMPILATION.md` for the scope and limits of legacy comparisons.
+Read relevant sections only: `README.md` (setup/operations), `docs/agenti/`
+(`torneo.md`, `rating.md`, `windows.md`), and `docs/LEGACY-DECOMPILATION.md`
+(legacy comparison scope and limits).

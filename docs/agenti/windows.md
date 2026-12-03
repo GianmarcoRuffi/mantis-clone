@@ -31,24 +31,11 @@ manuali/rerun servono solo al QA e non pubblicano release.
 
 ## Token della classifica
 
-L'organizzatore richiede il token Bearer all'amministratore della classifica;
-account e password non sono accettati dall'endpoint. Inserirlo nella modale
-mostrata al primo invio: il launcher imposta `MANTIS_CONFIG_DIR` nel profilo
-`%LOCALAPPDATA%\Mantis 2.0` e il token viene salvato in `classifica.json`,
-separato dal database SQLite, dai backup e dagli export. Dopo un 401/403 la
-modale si riapre e il risultato pendente resta disponibile per il retry. Per
-il gestionale online su Vercel, invece, l'amministratore configura `RATING_TOKEN`
-nei segreti server; non va inserito nella configurazione desktop.
+Il launcher imposta `MANTIS_CONFIG_DIR` in `%LOCALAPPDATA%\Mantis 2.0`. Per il token consulta la [scheda rating](rating.md#classifica-generale).
 
 ## Catalogo iniziale legacy
 
-Per convertire i dati Access prima di pubblicare il catalogo scaricabile, eseguire dalla root della repo `mantis-clone`:
-
-```bash
-npm run catalog:export:mantis -- /percorso/esplicito/mantis-catalog-v1.json
-```
-
-Il comando usa per impostazione iniziale `../mantis-old/Mantis/Mantis.mdb`, nell'archivio locale separato; per un altro file impostare `MANTIS_MDB_PATH`. Richiede `mdb-export` (`../mantis-old/.mdbtools-local` o `PATH`), si arresta con un errore esplicito se il MDB manca e non pubblica né inserisce il JSON nel repository. Controllare l'anteprima d'importazione in un database di prova e verificare i metadati predefiniti segnalati dal comando. Solo dopo il controllo manuale allegare `mantis-catalog-v1.json` a una release di `GianmarcoRuffi/mantis-downloads`.
+Per la conversione e la pubblicazione consulta [Gestire e trasferire i dati](../../README.md#gestire-e-trasferire-i-dati).
 
 ## Evidenza richiesta
 
@@ -64,4 +51,4 @@ Il comando usa per impostazione iniziale `../mantis-old/Mantis/Mantis.mdb`, nell
 
 ## Riferimenti operativi
 
-Il flusso di rilascio resta descritto nel [README](../../README.md#mantis-su-windows) e nel [piano di distribuzione Windows](../../../docs/superpowers/plans/2026-11-27-desktop-windows.md).
+Il flusso per utenti e maintainer è nel [README](../../README.md#mantis-su-windows).
