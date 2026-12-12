@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, afterEach, before, test } from 'node:test'
@@ -37,6 +37,7 @@ function validCatalog(): CatalogV1 {
 }
 
 before(async () => {
+  writeFileSync(path.join(temporaryDirectory, 'catalog.db'), '')
   execFileSync(
     process.execPath,
     [

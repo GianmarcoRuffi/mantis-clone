@@ -1,0 +1,59 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "for b in bash /bin/bash /usr/bin/bash /usr/local/bin/bash /opt/homebrew/bin/bash; do command -v \"$b\" >/dev/null 2>&1 || continue; TOKEN_OPTIMIZER_RUNTIME=codex exec \"$b\" -c 'R=\"$(ls -d /home/gianmarco/.codex/plugins/cache/alexgreensh-token-optimizer/token-optimizer/*/ 2>/dev/null | grep -E '\"'\"'/[0-9]+[.][0-9]+[.][0-9]+/$'\"'\"' | sort -V | tail -n 1)\"; [ -n \"$R\" ] || R=/home/gianmarco/.codex/plugins/cache/alexgreensh-token-optimizer/token-optimizer/5.13.87/; T=\"${R}hooks/python-launcher.sh\"; P=\"${R}hooks/run.py\"; [ -r \"$T\" ] && [ -r \"$P\" ] || exit 0; exec \"$0\" \"$T\" \"$P\" hooks/sessionstart_runner.py' \"$b\"; done; exit 0",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "for b in bash /bin/bash /usr/bin/bash /usr/local/bin/bash /opt/homebrew/bin/bash; do command -v \"$b\" >/dev/null 2>&1 || continue; TOKEN_OPTIMIZER_RUNTIME=codex exec \"$b\" -c 'R=\"$(ls -d /home/gianmarco/.codex/plugins/cache/alexgreensh-token-optimizer/token-optimizer/*/ 2>/dev/null | grep -E '\"'\"'/[0-9]+[.][0-9]+[.][0-9]+/$'\"'\"' | sort -V | tail -n 1)\"; [ -n \"$R\" ] || R=/home/gianmarco/.codex/plugins/cache/alexgreensh-token-optimizer/token-optimizer/5.13.87/; T=\"${R}hooks/python-launcher.sh\"; P=\"${R}hooks/run.py\"; [ -r \"$T\" ] && [ -r \"$P\" ] || exit 0; exec \"$0\" \"$T\" \"$P\" hooks/userpromptsubmit_runner.py' \"$b\"; done; exit 0",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "for b in bash /bin/bash /usr/bin/bash /usr/local/bin/bash /opt/homebrew/bin/bash; do command -v \"$b\" >/dev/null 2>&1 || continue; TOKEN_OPTIMIZER_RUNTIME=codex exec \"$b\" -c 'R=\"$(ls -d /home/gianmarco/.codex/plugins/cache/alexgreensh-token-optimizer/token-optimizer/*/ 2>/dev/null | grep -E '\"'\"'/[0-9]+[.][0-9]+[.][0-9]+/$'\"'\"' | sort -V | tail -n 1)\"; [ -n \"$R\" ] || R=/home/gianmarco/.codex/plugins/cache/alexgreensh-token-optimizer/token-optimizer/5.13.87/; T=\"${R}hooks/python-launcher.sh\"; P=\"${R}hooks/run.py\"; [ -r \"$T\" ] && [ -r \"$P\" ] || exit 0; exec \"$0\" \"$T\" \"$P\" hooks/stop_runner.py >/dev/null 2>&1' \"$b\"; done; exit 0",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "for b in bash /bin/bash /usr/bin/bash /usr/local/bin/bash /opt/homebrew/bin/bash; do command -v \"$b\" >/dev/null 2>&1 || continue; TOKEN_OPTIMIZER_RUNTIME=codex exec \"$b\" -c 'R=\"$(ls -d /home/gianmarco/.codex/plugins/cache/alexgreensh-token-optimizer/token-optimizer/*/ 2>/dev/null | grep -E '\"'\"'/[0-9]+[.][0-9]+[.][0-9]+/$'\"'\"' | sort -V | tail -n 1)\"; [ -n \"$R\" ] || R=/home/gianmarco/.codex/plugins/cache/alexgreensh-token-optimizer/token-optimizer/5.13.87/; T=\"${R}hooks/python-launcher.sh\"; P=\"${R}hooks/run.py\"; [ -r \"$T\" ] && [ -r \"$P\" ] || exit 0; exec \"$0\" \"$T\" \"$P\" skills/token-optimizer/scripts/codex_hook_bridge.py subagent-start' \"$b\"; done; exit 0",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "for b in bash /bin/bash /usr/bin/bash /usr/local/bin/bash /opt/homebrew/bin/bash; do command -v \"$b\" >/dev/null 2>&1 || continue; TOKEN_OPTIMIZER_RUNTIME=codex exec \"$b\" -c 'R=\"$(ls -d /home/gianmarco/.codex/plugins/cache/alexgreensh-token-optimizer/token-optimizer/*/ 2>/dev/null | grep -E '\"'\"'/[0-9]+[.][0-9]+[.][0-9]+/$'\"'\"' | sort -V | tail -n 1)\"; [ -n \"$R\" ] || R=/home/gianmarco/.codex/plugins/cache/alexgreensh-token-optimizer/token-optimizer/5.13.87/; T=\"${R}hooks/python-launcher.sh\"; P=\"${R}hooks/run.py\"; [ -r \"$T\" ] && [ -r \"$P\" ] || exit 0; exec \"$0\" \"$T\" \"$P\" skills/token-optimizer/scripts/codex_hook_bridge.py subagent-stop >/dev/null 2>&1' \"$b\"; done; exit 0",
+            "timeout": 6
+          }
+        ]
+      }
+    ]
+  }
+}

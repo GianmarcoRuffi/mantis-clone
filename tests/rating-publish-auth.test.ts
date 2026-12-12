@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
@@ -32,6 +32,7 @@ before(async () => {
   process.env.RATING_TOKEN = 'first-test-token'
   delete process.env.VERCEL
 
+  writeFileSync(path.join(temporaryDirectory, 'rating.db'), '')
   execFileSync(
     process.execPath,
     [
