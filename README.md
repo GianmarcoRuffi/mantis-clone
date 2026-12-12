@@ -10,6 +10,12 @@ Le conferme e gli errori di validazione dei campi vengono mostrati in dialoghi M
 
 Su Windows 10 (versione 2004 o successiva) e Windows 11 a 64 bit (Intel/AMD), scarica [Mantis-2.0-Setup-x64.exe](https://github.com/GianmarcoRuffi/mantis-downloads/releases/latest/download/Mantis-2.0-Setup-x64.exe) e conferma la richiesta di privilegi di amministratore. Mantis viene installato per tutti gli utenti, con **Program Files** come destinazione predefinita; nella pagina della cartella puoi scegliere un percorso diverso. L’installer mostra lo stato di avanzamento durante l’installazione di WebView2 e la finalizzazione.
 
+### Applicazione Windows nativa in parallelo
+
+È disponibile anche il prototipo nativo WPF/.NET, senza WebView, in una release separata:
+[scarica Mantis Windows Native 0.1.0](https://github.com/GianmarcoRuffi/mantis-downloads/releases/download/native-v0.1.0/Mantis-Windows-Native-Setup-x64.exe) · [release e checksum SHA-256](https://github.com/GianmarcoRuffi/mantis-downloads/releases/tag/native-v0.1.0).
+Il [catalogo giocatori](https://github.com/GianmarcoRuffi/mantis-downloads/releases/download/native-v0.1.0/mantis-catalog-v1.json) è allegato alla stessa release per l’importazione nell’applicazione nativa.
+
 ### Pubblicazione dell'installer
 
 Per i maintainer, il workflow in `.github/workflows/windows-distribution.yml` parte
